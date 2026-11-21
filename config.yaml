@@ -1,0 +1,45 @@
+# =====================================================================
+#  Práctica 3 - Redes Inalámbricas: caracterización de canal con USRP N210
+#  Mantener TODOS estos valores constantes durante cada serie de medidas.
+# =====================================================================
+
+frecuencia_hz: 2.473e9        # hueco limpio medido en el lab (2468-2478 MHz, dentro de ISM)
+tasa_muestreo: 10.0e6         # 100 MHz / 10 -> tasa exacta en el N210
+
+tx:                           # PC del compañero (USRP transmisor)
+  direccion: "addr=192.168.10.2"
+  antena: "TX/RX"             # RF1: único puerto que transmite -> antena 2.4 GHz aquí
+  ganancia_db: 10             # 0 - 31.5 dB (UBX-40). Ajustar UNA vez con 'rx.py prueba' y no tocar
+
+rx:                           # Tu PC (USRP receptor)
+  direccion: "addr=192.168.10.2"
+  antena: "RX2"               # RF2: antena 2.4 GHz
+  ganancia_db: 25             # 0 - 38 dB (UBX-40). Fija durante toda la serie
+
+senal:
+  n_fft: 256                  # longitud del símbolo de entrenamiento (muestras)
+  repeticiones: 4             # el símbolo se repite 4 veces (1ra rep. actúa como prefijo cíclico)
+  ancho_banda_hz: 8.0e6       # subportadoras usadas: +-4 MHz (sin DC)
+  zc_raiz: 7                  # raíz de la secuencia Zadoff-Chu
+  periodo_muestras: 5000      # una trama cada 0.5 ms (resto: silencio -> medir ruido)
+  amplitud_pico: 0.7          # back-off del DAC (evita recorte)
+
+captura:
+  duracion_s: 0.05            # 50 ms por captura -> ~100 tramas
+  descartar_s: 0.01           # transitorio inicial que se descarta
+  capturas_por_punto: 5       # adquisiciones por distancia / escenario / posición
+
+procesamiento:
+  umbral_deteccion: 0.6       # métrica Schmidl-Cox normalizada (0..1)
+  correlacion_minima: 0.3     # correlación normalizada mínima para aceptar una trama
+  snr_minimo_db: 6            # tramas con menor SNR se descartan
+  guarda_muestras: 300        # margen alrededor de la trama al medir ruido
+  adelanto_muestras: 32       # muestras antes del trayecto principal en h(t)
+
+analisis:
+  d0_m: 1.0                   # distancia de referencia del modelo log-distancia
+  umbral_pdp_db: 20           # rango dinámico para retardos (tau_rms) y componentes
+
+datos:
+  carpeta: data               # capturas reales
+  carpeta_simulada: data_sim  # capturas sintéticas (simular.py)

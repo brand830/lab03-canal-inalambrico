@@ -1,0 +1,28 @@
+# Capturas (pesadas; se generan midiendo)
+data/
+data_sim/
+salida_sim/
+*.npz
+.cache_proc.pkl
+
+# Generados por reporte.py
+reporte.html
+informe/figs/
+informe/resultados.tex
+
+# LaTeX
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+informe/*.pdf
+
+# Python
+__pycache__/
+*.pyc
+
+# Enunciado del curso (material del docente, no se publica)
+Practica3-ri.pdf

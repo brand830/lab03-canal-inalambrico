@@ -1,0 +1,6 @@
+numpy
+scipy
+matplotlib
+pyyaml
+plotly
+# uhd: incluido en radioconda (UHD 4.8)

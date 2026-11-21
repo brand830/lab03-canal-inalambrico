@@ -1,0 +1,137 @@
+% =====================================================================
+%  Informe - Práctica 3: Caracterización experimental de un canal inalámbrico
+%  Compilar:  latexmk -pdf informe.tex   (después de: python reporte.py)
+%  Las figuras (figs/) y tablas (resultados.tex) se regeneran con reporte.py.
+%  Los párrafos marcados con TODO deben redactarse con su propio análisis.
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noshorthands]{babel}
+\usepackage{lmodern,amsmath,amssymb,graphicx,booktabs,siunitx,float,caption,subcaption}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage[hidelinks]{hyperref}
+\sisetup{output-decimal-marker={.}}
+\graphicspath{{figs/}}
+
+% --- resultados medidos (generado por reporte.py) y valores por defecto ---
+\InputIfFileExists{resultados.tex}{}{}
+\providecommand{\frecMHz}{2473}\providecommand{\lambdacm}{12.12}
+\providecommand{\nExp}{??}\providecommand{\nIC}{??}\providecommand{\Pcero}{??}
+\providecommand{\sigmaSombra}{??}\providecommand{\Rdos}{??}
+\providecommand{\peqRango}{??}\providecommand{\peqStd}{??}\providecommand{\peqMin}{??}
+\providecommand{\peqK}{??}\providecommand{\peqSpan}{??}\providecommand{\peqSpanLambda}{??}
+\providecommand{\resolucionNs}{125}\providecommand{\trmsIdealNs}{70}
+\providecommand{\tablaDistancia}{\emph{(sin datos: ejecute reporte.py)}}
+\providecommand{\tablaObstruccion}{\emph{(sin datos)}}
+\providecommand{\tablaCanal}{\emph{(sin datos)}}
+\providecommand{\tablaComparacion}{\emph{(sin datos)}}
+
+\newcommand{\figura}[3][0.95]{%
+  \begin{figure}[H]\centering
+  \IfFileExists{figs/#2.pdf}{\includegraphics[width=#1\linewidth]{#2}}%
+    {\fbox{\parbox{0.8\linewidth}{\centering\vspace{1cm}Figura \texttt{\detokenize{#2}} pendiente\vspace{1cm}}}}
+  \caption{#3}\label{fig:#2}\end{figure}}
+
+\title{\textbf{Redes Inalámbricas}\\[4pt] Práctica 3: Caracterización experimental\\ de un canal inalámbrico con SDR}
+\author{Equipo Y\\ % TODO: número de equipo
+Integrante 1 \and Integrante 2 \and Integrante 3}  % TODO: nombres
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\section{Objetivos}
+\begin{itemize}
+  \item Caracterizar experimentalmente un canal inalámbrico utilizando SDR.
+  \item Evaluar los efectos de distancia, obstrucciones y multitrayectoria sobre una señal recibida.
+  \item Estimar parámetros básicos de propagación a partir de mediciones reales.
+\end{itemize}
+
+\section{Marco teórico}
+\paragraph{Pérdida de propagación.} El modelo log-distancia con sombra log-normal es
+\begin{equation}
+  P_r(d)\,[\mathrm{dB}] = P_r(d_0) - 10\,n\log_{10}\!\frac{d}{d_0} + X_\sigma, \qquad X_\sigma\sim\mathcal N(0,\sigma^2),
+\end{equation}
+donde $n$ es el exponente de pérdida ($n=2$ en espacio libre) y $d_0$ una distancia de referencia en campo lejano.
+En espacio libre $PL(d_0)=20\log_{10}(4\pi d_0/\lambda)$.
+
+\paragraph{Desvanecimiento a pequeña escala.} La suma de trayectos con fases que cambian cada fracción de $\lambda$
+produce una envolvente Rayleigh (sin componente dominante) o Rice con factor
+$K = $ potencia del trayecto dominante / potencia dispersa. Según el modelo de Clarke la envolvente se decorrelaciona
+en $\Delta x\approx 0.2$--$0.4\,\lambda$, de ahí la regla de separar antenas de diversidad $\geq\lambda/2$.
+
+\paragraph{Multitrayectoria.} El canal es $h(\tau)=\sum_i a_i\,\delta(\tau-\tau_i)$. Del perfil potencia-retardo
+$P(\tau)=|h(\tau)|^2$ se obtienen el retardo medio $\bar\tau=\sum P_i\tau_i/\sum P_i$ y la dispersión
+$\tau_{rms}=\sqrt{\overline{\tau^2}-\bar\tau^2}$. El ancho de banda de coherencia es $B_c\approx 1/(5\tau_{rms})$
+(correlación 0.5). Si el ancho de banda de la señal $B>B_c$, el canal es selectivo en frecuencia (ISI).
+
+\section{Configuración experimental}
+\begin{table}[H]\centering
+\begin{tabular}{lp{10.5cm}}\toprule
+Hardware & 2 USRP N210 r4 + tarjeta hija UBX-40 (10 MHz--6 GHz), relojes independientes\\
+Antenas & 2.4/5 GHz, 3 dBi (TX en TX/RX--RF1, RX en RX2--RF2)\\
+Frecuencia & \SI{\frecMHz}{MHz} ($\lambda=\SI{\lambdacm}{cm}$), elegida por barrido de espectro\\
+Muestreo / ancho de banda & 10 MS/s / 8 MHz (204 subportadoras)\\
+Software & Python 3 + API de UHD (sin bloques de GNU Radio)\\
+\bottomrule\end{tabular}
+\caption{Parámetros del sistema (constantes en cada serie de medidas).}
+\end{table}
+% TODO: foto del montaje, ganancias usadas y descripción del ambiente (dimensiones, mobiliario).
+
+\section{Desarrollo}
+\subsection{Señal de prueba (2.1)}
+La señal conocida consiste en un símbolo de $N=256$ muestras repetido 4 veces, seguido de silencio
+(periodo de 0.5 ms). El símbolo se define en frecuencia con una secuencia Zadoff-Chu (amplitud constante) en las
+subportadoras $|f|\le\SI{4}{MHz}$. La detección usa la métrica de Schmidl-Cox
+$M(d)=|P(d)|^2/(E_1E_2)$, $P(d)=\sum_m r^*[d+m]\,r[d+m+N]$, que es insensible al desfase de frecuencia entre los
+osciladores; el CFO se estima como $\angle P/(2\pi N)$ y el sincronismo fino por correlación cruzada.
+La potencia se estima como $\overline{|r|^2}$ sobre la trama menos el ruido medido en el silencio.
+\figura{senal}{Trama transmitida y espectro transmitido/recibido.}
+\figura{deteccion}{Detección automática: señal recibida, métrica de Schmidl-Cox y correlación.}
+% TODO: explicar por qué se eligió esta señal y comentar tramas detectadas, CFO y SNR.
+
+\subsection{Pérdida de propagación (2.2)}
+\figura[0.75]{perdida_distancia}{Potencia recibida vs distancia y modelo log-distancia ajustado.}
+\begin{table}[H]\centering\small\tablaDistancia\caption{Potencia promedio por distancia.}\end{table}
+El ajuste por mínimos cuadrados da $n=\nExp\pm\nIC$ (IC 95\%), $P_r(d_0)=\Pcero$~dBFS,
+$\sigma=\sigmaSombra$~dB y $R^2=\Rdos$.
+% TODO: comparar n con valores típicos (interiores LOS 1.6--1.8, oficinas 2--3, NLOS 3--4) y discutir los residuos.
+
+\subsection{Efecto de las obstrucciones (2.3)}
+\figura{obstrucciones}{Atenuación introducida por cada obstáculo respecto a LOS.}
+\begin{table}[H]\centering\small\tablaObstruccion\caption{Potencia recibida por escenario.}\end{table}
+% TODO: relacionar la atenuación con el material (agua del cuerpo, metal reflector, etc.).
+
+\subsection{Desvanecimiento a pequeña escala (2.4)}
+\figura{pequena_escala}{Potencia normalizada vs posición del receptor (eje superior en longitudes de onda).}
+\figura{pequena_escala_estadistica}{CDF de la envolvente frente a Rayleigh/Rice y autocorrelación espacial.}
+En un recorrido de \peqSpan~cm ($\approx\peqSpanLambda\,\lambda$) la potencia varía \peqRango~dB
+($\sigma=\peqStd$~dB, mínimo \peqMin~dB bajo la media) y el factor de Rice estimado es $K\approx\peqK$.
+% TODO: diferencia con la pérdida de propagación (escala espacial, causa física, estadística).
+
+\subsection{Multitrayectoria y estimación del canal (2.5)}
+El canal se estima en frecuencia como $\hat H(f_k)=Y(f_k)/X(f_k)$ y $\hat h(\tau)$ por IFFT (ventana de Hann).
+La resolución temporal es $\approx 1/B=\resolucionNs$~ns; un trayecto único ya presenta
+$\tau_{rms}\approx\trmsIdealNs$~ns por el ancho del lóbulo principal.
+\figura{canal}{Perfil potencia-retardo y respuesta en frecuencia para cada escenario.}
+\begin{table}[H]\centering\small\tablaCanal\caption{Parámetros de dispersión temporal.}\end{table}
+% TODO: identificar físicamente los componentes (pared, techo, mueble) usando la diferencia de recorrido c*tau.
+
+\subsection{Análisis experimental (2.6)}
+\figura[0.7]{comparacion}{Magnitud de cada efecto medido.}
+\begin{table}[H]\centering\small\tablaComparacion\caption{Comparación de efectos y técnicas de compensación.}\end{table}
+% TODO: discusión propia.
+
+\section{Conclusiones}
+% TODO
+
+\begin{thebibliography}{9}
+\bibitem{rappaport} T. S. Rappaport, \emph{Wireless Communications: Principles and Practice}, 2nd ed., Prentice Hall, 2002.
+\bibitem{goldsmith} A. Goldsmith, \emph{Wireless Communications}, Cambridge University Press, 2005.
+\bibitem{schmidl} T. M. Schmidl and D. C. Cox, ``Robust frequency and timing synchronization for OFDM,''
+  \emph{IEEE Trans. Commun.}, vol. 45, no. 12, pp. 1613--1621, 1997.
+\bibitem{chu} D. Chu, ``Polyphase codes with good periodic correlation properties,''
+  \emph{IEEE Trans. Inf. Theory}, vol. 18, no. 4, pp. 531--532, 1972.
+\end{thebibliography}
+\end{document}
