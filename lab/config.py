@@ -25,3 +25,45 @@ def consola_utf8():
             s.reconfigure(encoding="utf-8", errors="replace")
         except Exception:
             pass
+
+
+def guardar_valores(cambios, ruta=None):
+    """Cambia valores de config.yaml SIN perder los comentarios.
+
+    cambios: {"rx.ganancia_db": 25, "frecuencia_hz": 2.473e9, ...} (sección.clave o clave)."""
+    import re
+    ruta = Path(ruta) if ruta else RAIZ / "config.yaml"
+    with open(ruta, encoding="utf-8", newline="") as f:     # conserva los saltos de línea originales
+        lineas = f.read().splitlines(keepends=True)
+    pendientes = dict(cambios)
+    seccion = None
+    for i, completa in enumerate(lineas):
+        ln = completa.rstrip("\r\n")
+        salto = completa[len(ln):]
+        m = re.match(r"(\s*)([A-Za-z_]\w*):(.*)", ln)
+        if not m:
+            continue
+        sangria, clave, resto = m.groups()
+        valor, _, comentario = resto.partition("#")       # (no hay '#' dentro de los valores)
+        if not sangria:
+            seccion = clave if not valor.strip() else None
+            nombre = clave
+        else:
+            nombre = f"{seccion}.{clave}" if seccion else clave
+        if nombre in pendientes:
+            v = pendientes.pop(nombre)
+            if isinstance(v, str):
+                texto = f'"{v}"'
+            elif isinstance(v, float) and abs(v) >= 1e5:
+                texto = f"{v:.7g}".replace("e+0", "e").replace("e+", "e")     # 2.4725e09 -> 2.4725e9
+            else:
+                texto = f"{v:g}" if isinstance(v, float) else str(v)
+            nuevo = f"{sangria}{clave}: {texto}"
+            if comentario:                                 # mantener el comentario en su columna
+                columna = len(sangria) + len(clave) + 1 + len(valor)
+                nuevo = nuevo.ljust(max(columna, len(nuevo) + 1)) + "#" + comentario
+            lineas[i] = nuevo + salto
+    if pendientes:
+        raise KeyError(f"No se encontraron en config.yaml: {', '.join(pendientes)}")
+    with open(ruta, "w", encoding="utf-8", newline="") as f:
+        f.write("".join(lineas))

@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel LAB 03</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/static/estilo.css">
+<script>
+  // Tema elegido (claro/oscuro) antes de pintar, para que no parpadee
+  try { const t = localStorage.getItem("lab03-tema"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (_) {}
+</script>
+<script src="/plotly.js"></script>
+<script>
+  // Sin el paquete plotly en esta PC: intentar desde internet (si tampoco hay, las gráficas se omiten)
+  if (!window.Plotly) document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.35.2/plotly.min.js"><\/script>');
+</script>
+</head>
+<body>
+
+<aside class="lateral vidrio">
+  <div class="marca">Canal inalámbrico<small>Práctica 3 · Redes Inalámbricas</small></div>
+  <nav class="nav" id="nav" aria-label="Grupos y apartados"></nav>
+  <div class="chips">
+    <span id="chip-modo" class="chip oculto"><span class="punto"></span><span>Sin modo</span></span>
+    <span id="chip-tx" class="chip oculto"><span class="punto"></span><span>TX</span></span>
+    <span id="chip-bloqueo" class="chip aviso oculto" title="Ganancias bloqueadas">🔒 Bloqueado</span>
+    <span id="chip-conexion" class="chip ok"><span class="punto"></span><span>Conectado</span></span>
+  </div>
+  <div class="tema" id="tema" role="radiogroup" aria-label="Tema">
+    <button data-tema="light" title="Modo claro" aria-label="Modo claro">☀ Claro</button>
+    <button data-tema="auto" title="Igual que Windows" aria-label="Automático">Auto</button>
+    <button data-tema="dark" title="Modo oscuro" aria-label="Modo oscuro">☾ Oscuro</button>
+  </div>
+</aside>
+
+<main>
+  <div id="banda-sim" class="banda-sim oculto">SIMULACIÓN</div>
+  <div class="cab-vista"><h1 id="vista-titulo">Inicio</h1><p id="vista-sub"></p></div>
+  <div id="trabajo" class="trabajo vidrio oculto">
+    <span class="giro"></span><span id="trabajo-texto"></span>
+    <span class="barra-prog"><i id="trabajo-barra"></i></span>
+    <button class="b chico" id="trabajo-cancelar">Detener</button>
+  </div>
+
+
+<!-- ======================= INICIO ======================= -->
+<section class="vista" id="v-inicio">
+  <div class="rejilla">
+    <div class="tarjeta c12" id="tarjeta-bienvenida">
+      <h2>¿Qué hace esta PC? <span class="der chico suave" id="uhd-info"></span></h2>
+      <p class="chico suave" style="margin:-6px 0 14px">Elija un grupo en la <b>barra izquierda</b> (o aquí). Dentro de cada grupo
+        aparecen sus apartados: configuración, calibrar, medir…</p>
+      <div class="modos" id="modos"></div>
+    </div>
+
+    <div class="tarjeta c12 oculto" id="tarjeta-equipo">
+      <h2><span id="equipo-titulo"></span> <span class="der chico suave" id="equipo-req"></span></h2>
+      <p class="chico suave" id="equipo-desc" style="margin:-6px 0 12px"></p>
+      <div class="fila" id="equipo-acciones"></div>
+      <div class="fila sep chico suave" id="dispositivos"></div>
+    </div>
+
+    <div class="tarjeta c6">
+      <h2>Configuración <span class="der chico suave">config.yaml</span></h2>
+      <div class="kpis" id="cfg-kpis"></div>
+      <details class="sep" style="margin-top:12px">
+        <summary>Editar frecuencia, direcciones y antenas</summary>
+        <div class="form" style="margin-top:10px">
+          <div class="campo"><label>Frecuencia (MHz)</label><input type="number" step="0.1" id="cfg-frec"></div>
+          <div class="campo"><label>RX dirección</label><input type="text" id="cfg-rx-dir"></div>
+          <div class="campo"><label>RX antena</label><select id="cfg-rx-ant"><option>RX2</option><option>TX/RX</option></select></div>
+          <div class="campo"><label>RX ganancia (dB)</label><input type="number" step="0.5" min="0" max="38" id="cfg-rx-g"></div>
+          <div class="campo"><label>TX dirección</label><input type="text" id="cfg-tx-dir"></div>
+          <div class="campo"><label>TX antena</label><select id="cfg-tx-ant"><option>TX/RX</option></select></div>
+          <div class="campo"><label>TX ganancia (dB)</label><input type="number" step="0.5" min="0" max="31.5" id="cfg-tx-g"></div>
+        </div>
+        <div class="fila sep"><button class="b prim" id="cfg-guardar">Guardar en config.yaml</button>
+          <span class="chico suave">Las dos PCs deben tener los mismos valores.</span></div>
+      </details>
+    </div>
+
+    <div class="tarjeta c6 pila" id="tarjeta-red">
+      <h2>Red y control remoto</h2>
+      <div id="red-info"></div>
+      <div id="remoto-caja" class="oculto pila">
+        <h3 id="remoto-titulo">TX remoto (PC del compañero)</h3>
+        <p class="chico suave" id="remoto-ayuda"></p>
+        <div class="fila"><input type="text" id="remoto-url" placeholder="192.168.1.20:8000" style="flex:1;min-width:160px">
+          <button class="b" id="remoto-guardar">Conectar</button></div>
+        <div id="remoto-estado" class="chico"></div>
+        <div class="nota aviso chico">⚠ No use WiFi de <b>2.4 GHz</b> para esta conexión: interfiere con la medición en
+          2.47 GHz. Use WiFi de 5 GHz o un cable/switch.</div>
+      </div>
+    </div>
+
+    <div class="tarjeta c12 oculto" id="tarjeta-sim">
+      <h2>Laboratorio virtual <span class="chip sim">simulación</span></h2>
+      <p class="chico suave">El simulador genera cada captura según el punto que se mide (distancia, obstáculo, posición).
+        Cambie la "verdad" y compruebe que el análisis la recupera.</p>
+      <div class="form" id="sim-form">
+        <div class="campo"><label>Exponente n</label><input type="number" step="0.1" data-sim="n"></div>
+        <div class="campo"><label>P(d₀) dBFS</label><input type="number" step="1" data-sim="p0_dbfs"></div>
+        <div class="campo"><label>σ sombra (dB)</label><input type="number" step="0.5" data-sim="sigma_sombra_db"></div>
+        <div class="campo"><label>Ruido (dBFS)</label><input type="number" step="1" data-sim="ruido_dbfs"></div>
+        <div class="campo"><label>CFO (Hz)</label><input type="number" step="100" data-sim="cfo_hz"></div>
+        <div class="campo"><label>K de Rice</label><input type="number" step="0.5" data-sim="k_rice"></div>
+        <div class="campo"><label>Semilla</label><input type="number" step="1" data-sim="semilla"></div>
+        <div class="campo"><label>d monitor (m)</label><input type="number" step="0.5" data-sim="d_monitor"></div>
+        <div class="campo ancho"><label>Obstáculos (nombre=dB)</label><input type="text" id="sim-obst"></div>
+        <label class="fila chico ancho"><input type="checkbox" id="sim-interf"> Interferencia (ráfagas Bluetooth)</label>
+      </div>
+      <div class="fila sep"><button class="b prim" id="sim-guardar">Aplicar</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= CALIBRAR ======================= -->
+<section class="vista" id="v-calibrar">
+  <div class="rejilla">
+    <div class="tarjeta c4 pila">
+      <h2>Control</h2>
+      <div id="cal-tx" class="pila"></div>
+      <div class="deslizador">
+        <span class="etq">Ganancia RX</span><span class="valor" id="rx-g-val">–</span>
+        <input type="range" min="0" max="38" step="0.5" id="rx-g" style="grid-column:1/-1">
+      </div>
+      <div class="fila">
+        <button class="b prim" id="monitor-btn">▶ Monitor en vivo</button>
+        <span class="chico suave">mide sin guardar</span>
+      </div>
+      <div class="nota chico">
+        <b>Calibración (una sola vez)</b>
+        <ol style="margin:4px 0 0;padding-left:18px">
+          <li>A la distancia <b>más corta</b>: pico ADC <b>&lt; 0.5</b>.</li>
+          <li>A la distancia <b>más larga</b>: SNR <b>&gt; 15 dB</b>.</li>
+          <li>Guarde las ganancias y <b>bloquee</b>. No las cambie durante la serie.</li>
+        </ol>
+      </div>
+      <div class="fila">
+        <button class="b" id="cal-guardar">💾 Guardar ganancias</button>
+        <button class="b" id="cal-bloquear">🔒 Bloquear</button>
+      </div>
+    </div>
+    <div class="tarjeta c8 pila">
+      <h2>Última captura <span class="der chico suave" id="cal-hora"></span></h2>
+      <div class="kpis" id="cal-kpis"></div>
+      <ul class="avisos" id="cal-avisos"></ul>
+    </div>
+    <div class="tarjeta c6"><h2>Señal recibida |r(t)|</h2><div class="graf" id="cal-tiempo"></div></div>
+    <div class="tarjeta c6"><h2>Potencia por trama</h2><div class="graf" id="cal-tramas"></div></div>
+    <div class="tarjeta c6"><h2>Respuesta en frecuencia |H(f)|</h2><div class="graf" id="cal-canal"></div></div>
+    <div class="tarjeta c6"><h2>Perfil de potencia-retardo</h2><div class="graf" id="cal-pdp"></div></div>
+  </div>
+</section>
+
+<!-- ======================= MEDIR ======================= -->
+<section class="vista" id="v-medir">
+  <div class="rejilla">
+    <div class="tarjeta c12" id="serie-nueva">
+      <h2>Nueva serie de medición</h2>
+      <div class="form">
+        <div class="campo"><label>Experimento</label>
+          <select id="s-exp">
+            <option value="prueba">2.1 · Señal de prueba</option>
+            <option value="distancia">2.2 · Pérdida por distancia</option>
+            <option value="obstruccion">2.3 · Obstrucciones</option>
+            <option value="pequena_escala">2.4 · Pequeña escala</option>
+            <option value="multitrayecto">2.5 · Multitrayectoria</option>
+          </select></div>
+        <div class="campo" data-para="distancia"><label>Distancias (m)</label><input type="text" id="s-dist" value="0.5 0.75 1 1.5 2 3 4 5 6"></div>
+        <div class="campo" data-para="prueba obstruccion pequena_escala multitrayecto"><label>Distancia TX-RX (m)</label><input type="number" step="0.25" id="s-d1" value="3"></div>
+        <div class="campo ancho" data-para="obstruccion"><label>Escenarios (LOS primero)</label><input type="text" id="s-esc-obs" value="LOS libro mochila persona laptop metal"></div>
+        <div class="campo ancho" data-para="multitrayecto"><label>Escenarios</label><input type="text" id="s-esc-mul" value="LOS multitrayecto"></div>
+        <div class="campo" data-para="pequena_escala"><label>Inicio (cm)</label><input type="number" id="s-ini" value="0"></div>
+        <div class="campo" data-para="pequena_escala"><label>Paso (cm)</label><input type="number" step="0.5" id="s-paso" value="1"></div>
+        <div class="campo" data-para="pequena_escala"><label>Puntos</label><input type="number" id="s-pts" value="61"></div>
+        <div class="campo" data-para="prueba"><label>Etiqueta</label><input type="text" id="s-etq" value="prueba"></div>
+        <div class="campo"><label>Capturas por punto</label><input type="number" min="1" id="s-ncap"></div>
+        <div class="campo ancho"><label>Nota (opcional)</label><input type="text" id="s-nota" placeholder="p. ej. pasillo 2do piso, antenas a 1 m"></div>
+      </div>
+      <p class="chico suave" id="s-ayuda"></p>
+      <div class="fila sep"><button class="b prim" id="s-crear">Crear serie</button></div>
+    </div>
+
+    <div class="tarjeta c7 pila oculto" id="serie-actual">
+      <h2><span id="sa-titulo"></span>
+        <span class="der fila">
+          <button class="b chico oculto" id="sa-auto">⏩ Medir todos</button>
+          <button class="b chico" id="sa-nueva">Nueva serie</button>
+        </span></h2>
+      <div class="progreso"><i id="sa-prog"></i></div>
+      <div class="chico suave" id="sa-resumen"></div>
+      <div class="siguiente" id="sa-siguiente">
+        <div class="que"><div class="etq">Siguiente punto</div><div class="grande" id="sa-sig-etq"></div>
+          <div class="chico" id="sa-sig-instr"></div></div>
+        <div class="fila"><button class="b prim grande" id="sa-medir">Medir <span class="chico" style="opacity:.75">(espacio)</span></button>
+          <button class="b" id="sa-saltar">Saltar</button></div>
+      </div>
+      <div id="sa-fin" class="nota oculto"></div>
+      <div class="tabla-env"><table><thead><tr><th>#</th><th>Punto</th><th>Estado</th><th class="num">P (dBFS)</th>
+        <th class="num">SNR</th><th class="num">Cap.</th><th></th></tr></thead><tbody id="sa-tabla"></tbody></table></div>
+    </div>
+    <div class="c5 pila oculto" id="serie-graf">
+      <div class="tarjeta"><h2 id="sg-titulo">Resultados en vivo</h2><div class="graf alta" id="sg-graf"></div>
+        <div class="chico" id="sg-info"></div></div>
+      <div class="tarjeta"><h2>Última captura <span class="der chico suave" id="med-hora"></span></h2>
+        <div class="kpis" id="med-kpis"></div><ul class="avisos" id="med-avisos" style="margin-top:8px"></ul></div>
+      <div class="tarjeta"><h2>|H(f)| y perfil de retardo</h2><div class="graf baja" id="med-canal"></div><div class="graf baja" id="med-pdp"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= ESPECTRO ======================= -->
+<section class="vista" id="v-espectro">
+  <div class="rejilla">
+    <div class="tarjeta c12">
+      <h2>Barrido de espectro <span class="der chico suave">hágalo con el TX apagado</span></h2>
+      <div class="fila">
+        <div class="campo" style="width:130px"><label>Desde (MHz)</label><input type="number" id="esp-ini" value="2400"></div>
+        <div class="campo" style="width:130px"><label>Hasta (MHz)</label><input type="number" id="esp-fin" value="2483.5"></div>
+        <div class="fila" style="align-self:flex-end">
+          <button class="b" data-rango="2400 2483.5">ISM 2.4 GHz</button>
+          <button class="b" data-rango="cfg">± 20 MHz de la config</button>
+          <button class="b prim" id="esp-btn">Escanear</button>
+        </div>
+      </div>
+      <div class="graf alta" id="esp-graf" style="margin-top:12px"></div>
+      <div id="esp-res" class="fila sep"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= DATOS ======================= -->
+<section class="vista" id="v-datos">
+  <div class="rejilla">
+    <div class="tarjeta c12">
+      <h2>Capturas guardadas <span class="der fila"><button class="b chico" id="d-recargar">↻ Recargar</button></span></h2>
+      <div class="chico suave" id="d-carpeta"></div>
+      <div class="kpis" id="d-resumen" style="margin-top:10px"></div>
+    </div>
+    <div class="tarjeta c7">
+      <h2>Archivos
+        <span class="der fila"><select id="d-filtro" style="width:auto"></select>
+          <button class="b chico peligro" id="d-borrar" disabled>Mover a papelera</button></span></h2>
+      <div class="tabla-env" style="max-height:60vh;overflow-y:auto"><table><thead><tr><th><input type="checkbox" id="d-todos"></th>
+        <th>Experimento</th><th>Punto</th><th class="num">#</th><th>Ganancias RX/TX</th><th>Fecha</th><th></th></tr></thead>
+        <tbody id="d-tabla"></tbody></table></div>
+    </div>
+    <div class="c5 pila">
+      <div class="tarjeta"><h2>Vista de la captura <span class="der chico suave" id="dv-nombre"></span></h2>
+        <div id="dv-meta" class="chico suave">Elija "Ver" en una fila.</div>
+        <div class="kpis" id="dv-kpis" style="margin-top:8px"></div><ul class="avisos" id="dv-avisos" style="margin-top:8px"></ul></div>
+      <div class="tarjeta"><div class="graf baja" id="dv-tramas"></div><div class="graf baja" id="dv-canal"></div>
+        <div class="graf baja" id="dv-pdp"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= REPORTE ======================= -->
+<section class="vista" id="v-reporte">
+  <div class="rejilla">
+    <div class="tarjeta c6 pila">
+      <h2>Reporte (sección 2.6)</h2>
+      <p class="chico">Procesa <b>todas</b> las capturas guardadas y genera el reporte interactivo, las figuras PDF y las tablas
+        para el informe LaTeX.</p>
+      <label class="fila chico"><input type="checkbox" id="r-latex" checked> También figuras y tablas para LaTeX</label>
+      <div class="fila"><button class="b prim" id="r-generar">Generar reporte</button>
+        <a class="b" id="r-abrir" href="/reporte" target="_blank">Abrir reporte ↗</a></div>
+      <div id="r-res"></div>
+      <div class="nota chico">Para el PDF del informe: <code>cd informe</code> y <code>latexmk -pdf informe.tex</code>.
+        Los párrafos marcados con TODO en <code>informe.tex</code> deben redactarse con su propio análisis.</div>
+    </div>
+    <div class="tarjeta c6 pila">
+      <h2>Exportar</h2>
+      <p class="chico">Crea un <code>.zip</code> en <code>exportes/</code> para compartir con el equipo o subir al Drive
+        (el enunciado pide un enlace a un Drive con los programas).</p>
+      <div class="fila">
+        <button class="b" data-exportar="resultados">Resultados</button>
+        <button class="b" data-exportar="codigo">Código (para el Drive)</button>
+        <button class="b" data-exportar="todo">Todo + capturas</button>
+      </div>
+      <ul class="chico suave" style="margin:0;padding-left:18px">
+        <li><b>Resultados</b>: reporte HTML, figuras, tablas, informe.tex, config y un CSV con cada captura.</li>
+        <li><b>Código</b>: todos los programas (.py), el panel, config y README.</li>
+        <li><b>Todo</b>: lo anterior más las capturas I/Q (puede pesar cientos de MB).</li>
+      </ul>
+      <div id="x-res"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= TRANSMISOR ======================= -->
+<section class="vista" id="v-transmisor">
+  <div class="rejilla">
+    <div class="tarjeta c5 pila" style="text-align:center">
+      <h2>Transmisor</h2>
+      <div><button class="tx-boton" id="tx-boton">APAGADO</button></div>
+      <div class="deslizador" style="text-align:left">
+        <span class="etq">Ganancia TX</span><span class="valor" id="tx-g-val">–</span>
+        <input type="range" min="0" max="31.5" step="0.5" id="tx-g" style="grid-column:1/-1">
+      </div>
+      <div class="kpis" id="tx-kpis" style="text-align:left"></div>
+      <div id="tx-remoto-info" class="nota chico" style="text-align:left"></div>
+    </div>
+    <div class="tarjeta c7 pila">
+      <h2>Señal transmitida (2.1a)</h2>
+      <div class="chico" id="senal-desc"></div>
+      <div class="graf" id="senal-t"></div>
+      <div class="graf baja" id="senal-f"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= GUÍA ======================= -->
+<section class="vista guia" id="v-guia"><div class="rejilla" id="guia-contenido"></div></section>
+
+</main>
+
+<div class="registro vidrio" id="registro">
+  <div class="cab" id="registro-cab"><b>Registro</b><span class="ult" id="registro-ult"></span><span class="suave chico">▲</span></div>
+  <div class="cuerpo" id="registro-cuerpo"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

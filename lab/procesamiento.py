@@ -227,3 +227,17 @@ def ancho_banda_coherencia(H, sen):
     out["correlacion"] = R
     out["df"] = np.arange(K) * df
     return out
+
+
+def avisos_captura(res):
+    """Advertencias para el operador a partir del resultado de una captura."""
+    out = []
+    if res["pico_adc"] > 0.9 or res["saturadas"]:
+        out.append("SATURACIÓN: baje la ganancia RX (o TX) y repita.")
+    if res["n_validas"] and res["snr_media_db"] < 12:
+        out.append("SNR baja: suba la ganancia (y manténgala fija en toda la serie).")
+    if res["n_validas"] and res["n_validas"] < 0.7 * res["tramas_esperadas"]:
+        out.append("Se perdieron tramas: ¿interferencia o TX detenido?")
+    if res["n_validas"] == 0:
+        out.append("No se detectó la señal: ¿el TX está transmitiendo en la misma frecuencia?")
+    return out

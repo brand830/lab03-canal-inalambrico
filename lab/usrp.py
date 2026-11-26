@@ -80,8 +80,10 @@ def capturar(st, n, descartar=0):
     return buf[descartar:got], overflows
 
 
-def transmitir_en_bucle(st, periodo, detener, repeticiones_buffer=50):
-    """Envía el periodo de forma continua hasta que detener() sea True."""
+def transmitir_en_bucle(st, periodo, detener, repeticiones_buffer=50, contador=None):
+    """Envía el periodo de forma continua hasta que detener() sea True.
+
+    contador (dict opcional): se actualiza contador["enviados"] en vivo (lo usa el panel)."""
     buf = np.tile(np.asarray(periodo, np.complex64), repeticiones_buffer).reshape(1, -1)
     md = uhd.types.TXMetadata()
     md.start_of_burst = True
@@ -94,6 +96,37 @@ def transmitir_en_bucle(st, periodo, detener, repeticiones_buffer=50):
             k += st.send(buf[:, k:], md, 1.0)
             md.start_of_burst = False
         enviados += k
+        if contador is not None:
+            contador["enviados"] = enviados
     md.end_of_burst = True
     st.send(np.zeros((1, 1), np.complex64), md, 1.0)
     return enviados
+
+
+def escanear(u, st, cfg, inicio_hz, fin_hz, promedios=400, antena=None, al_avanzar=None, nfft=1024):
+    """Barrido de espectro con el streamer RX ya abierto (re-sintoniza en pasos de 12 MHz).
+
+    Devuelve (F, P_dB). Al terminar deja la tasa, frecuencia y antena de config.yaml."""
+    from . import espectro
+    fs = 20e6
+    ant_original = u.get_rx_antenna(0)
+    u.set_rx_rate(fs, 0)
+    if antena:
+        u.set_rx_antenna(antena, 0)
+    trozos = []
+    centros = espectro.centros_barrido(inicio_hz, fin_hz)
+    try:
+        for i, fc in enumerate(centros):
+            u.set_rx_freq(uhd.types.TuneRequest(float(fc)), 0)
+            _esperar_lo(u, u.get_rx_sensor, u.get_rx_sensor_names)
+            x, _ = capturar(st, nfft * promedios, descartar=20000)
+            f, p = espectro.psd_db(x, fs, nfft)
+            trozos.append(espectro.trozo_util(fc, f, p))
+            if al_avanzar:
+                al_avanzar(i + 1, len(centros), *espectro.unir(trozos, inicio_hz, fin_hz))
+    finally:
+        u.set_rx_rate(cfg["tasa_muestreo"], 0)
+        u.set_rx_freq(uhd.types.TuneRequest(cfg["frecuencia_hz"]), 0)
+        u.set_rx_antenna(ant_original, 0)
+        _esperar_lo(u, u.get_rx_sensor, u.get_rx_sensor_names)
+    return espectro.unir(trozos, inicio_hz, fin_hz)

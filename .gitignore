@@ -1,9 +1,14 @@
 # Capturas (pesadas; se generan midiendo)
 data/
 data_sim/
+data_papelera/
+data_sim_papelera/
 salida_sim/
 *.npz
 .cache_proc.pkl
+
+# Exportaciones del panel web
+exportes/
 
 # Generados por reporte.py
 reporte.html

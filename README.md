@@ -3,6 +3,39 @@
 Python + API de UHD (sin bloques de GNU Radio). Dos PCs: **TX** (compañero) y **RX** (tú).
 Resultado: `reporte.html` (interactivo, Plotly, funciona sin internet) y el informe en LaTeX (`informe/`).
 
+> ¿Tiene la versión anterior (solo scripts)? Vea **[ACTUALIZAR.md](ACTUALIZAR.md)** para pasar a esta versión.
+
+## Panel web (recomendado)
+
+Todo el laboratorio desde el navegador, en 4 grupos: **rol** (Transmisión / Recepción) × **equipo** (real / simulado).
+La versión simulada se usa igual que la real, para ensayar el mismo flujo sin hardware.
+```
+python panel.py                 # o doble clic en iniciar_panel.bat  ->  http://localhost:8000
+python panel.py --red           # además accesible desde el celular / la otra PC (misma red)
+python panel.py --modo rx_sim   # arranca directo en un grupo: tx, rx, lazo, tx_sim, rx_sim
+```
+| Grupo | Para qué | Necesita |
+|---|---|---|
+| **Transmisión** | encender/apagar la trama y su ganancia (controlable desde el panel de Recepción) | radioconda + USRP |
+| **Recepción** | calibrar en vivo, series 2.1-2.5, espectro, datos, reporte. Incluye *Probar con un solo USRP* (lazo) | radioconda + USRP |
+| **Transmisión simulada** | TX virtual: en la otra PC, para ensayar la coordinación entre las dos PCs | cualquier Python con numpy |
+| **Recepción simulada** | canal virtual con "verdad" conocida y editable; usa un TX virtual propio o la Transmisión simulada de otra PC | cualquier Python con numpy, scipy, pyyaml |
+
+El selector **☀ Claro · Auto · ☾ Oscuro** está al pie de la barra lateral.
+
+Pestañas: **Calibrar** (pico ADC, SNR, CFO, |r(t)|, |H(f)|, PDP en vivo; guardar y bloquear ganancias) ·
+**Medir** (lista de puntos con Medir/Repetir/Saltar, tecla espacio, gráfica en vivo con ajuste de *n*) ·
+**Espectro** (barrido con la ventana más limpia) · **Datos** (ver capturas, mover a la papelera, avisa si se
+mezclaron ganancias) · **Reporte** (genera reporte + figuras LaTeX; exporta `.zip` de resultados, código o todo) ·
+**Guía** (lo que pide cada sección del enunciado y cómo hacerlo).
+
+- **TX remoto (opcional):** en la PC del TX `python panel.py --red` en Transmisión (o Transmisión simulada); en el
+  panel de Recepción, *Recepción → Configuración → TX remoto* con `IP:8000`. Si el TX remoto está apagado, no llega señal, igual que con el
+  equipo real. No usar WiFi de 2.4 GHz para esa conexión (interfiere con la medición).
+- **Celular:** con `--red`, abrir `http://IP-de-la-PC:8000` y medir la sección 2.4 tocando «Medir».
+- Repetir un punto manda sus capturas anteriores a `data_papelera/` (no se borran).
+- Los scripts de abajo siguen funcionando igual; el panel usa exactamente las mismas funciones de `lab/`.
+
 ## Estructura
 
 | Archivo | Para qué | Sección |
@@ -17,6 +50,10 @@ Resultado: `reporte.html` (interactivo, Plotly, funciona sin internet) y el info
 | `lab/senal.py` | diseño de la señal (Zadoff-Chu ×4 + silencio) | 2.1a |
 | `lab/procesamiento.py` | Schmidl-Cox, CFO, sincronismo, potencia, H(f), h(τ), τ_rms, B_c | 2.1d, 2.5 |
 | `lab/analisis.py` | modelo log-distancia, obstrucciones, Rice/Rayleigh, multitrayecto, comparación | 2.2-2.6 |
+| `lab/usrp.py` | control del USRP (abrir, capturar, transmitir en bucle, barrido de espectro) | 2.1b-c |
+| `lab/simulador.py` | canal sintético con parámetros conocidos (lo usan `simular.py` y el panel) | — |
+| `lab/generar.py`, `lab/espectro.py` | generación del reporte y cálculo del espectro (scripts y panel) | 2.6 |
+| `panel.py`, `lab/panel/` | panel web: `servidor.py` (HTTP), `nucleo.py` (lógica), `equipos.py` (USRP real/simulado), `web/` | todas |
 
 ## Instalación (en las dos PCs)
 
