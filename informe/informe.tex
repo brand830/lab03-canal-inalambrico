@@ -17,6 +17,7 @@
 % --- resultados medidos (generado por reporte.py) y valores por defecto ---
 \InputIfFileExists{resultados.tex}{}{}
 \providecommand{\frecMHz}{2473}\providecommand{\lambdacm}{12.12}
+\providecommand{\Equipo}{USRP X300 (TX) + USRP X310 (RX), tarjetas UBX-160 (10 MHz--6 GHz), relojes independientes}
 \providecommand{\nExp}{??}\providecommand{\nIC}{??}\providecommand{\Pcero}{??}
 \providecommand{\sigmaSombra}{??}\providecommand{\Rdos}{??}
 \providecommand{\peqRango}{??}\providecommand{\peqStd}{??}\providecommand{\peqMin}{??}
@@ -69,8 +70,8 @@ $\tau_{rms}=\sqrt{\overline{\tau^2}-\bar\tau^2}$. El ancho de banda de coherenci
 \section{Configuración experimental}
 \begin{table}[H]\centering
 \begin{tabular}{lp{10.5cm}}\toprule
-Hardware & 2 USRP N210 r4 + tarjeta hija UBX-40 (10 MHz--6 GHz), relojes independientes\\
-Antenas & 2.4/5 GHz, 3 dBi (TX en TX/RX--RF1, RX en RX2--RF2)\\
+Hardware & \Equipo\\
+Antenas & 2.4/5 GHz, 3 dBi (TX en el puerto TX/RX, RX en el puerto RX2; ranura A)\\
 Frecuencia & \SI{\frecMHz}{MHz} ($\lambda=\SI{\lambdacm}{cm}$), elegida por barrido de espectro\\
 Muestreo / ancho de banda & 10 MS/s / 8 MHz (204 subportadoras)\\
 Software & Python 3 + API de UHD (sin bloques de GNU Radio)\\

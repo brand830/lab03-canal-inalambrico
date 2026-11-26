@@ -41,13 +41,26 @@ def bandas(F, P, ancho_hz=2e6):
     return piso, out
 
 
-def ventana_mas_limpia(F, P, bw_hz):
-    """Centro de la ventana de ancho bw_hz con menor potencia (percentil 99)."""
+# Bandas ISM donde se puede transmitir sin licencia (Hz)
+BANDAS_ISM = ((2.400e9, 2.4835e9), (5.725e9, 5.875e9))
+
+
+def ventana_mas_limpia(F, P, bw_hz, bandas_permitidas=BANDAS_ISM):
+    """Centro de la ventana de ancho bw_hz con menor potencia (percentil 99).
+
+    Sólo considera ventanas que caen COMPLETAS dentro de una banda permitida (ISM): proponer, por ejemplo,
+    2484.7 MHz sería transmitir fuera de la banda de 2.4 GHz. Si el barrido no toca ninguna banda
+    permitida, no se restringe.
+    """
     paso = F[1] - F[0]
     w = max(int(bw_hz / paso), 1)
     if len(F) <= w:
         return float(np.mean(F)), float(np.percentile(P, 99))
     # percentil 99 móvil (submuestreado para que sea rápido)
-    idx = range(0, len(F) - w, max(w // 20, 1))
+    idx = list(range(0, len(F) - w, max(w // 20, 1)))
+    if bandas_permitidas:
+        dentro = [i for i in idx if any(a <= F[i] and F[i + w] <= b for a, b in bandas_permitidas)]
+        if dentro:
+            idx = dentro
     mejor = min(idx, key=lambda i: np.percentile(P[i:i + w], 99))
     return float(F[mejor + w // 2]), float(np.percentile(P[mejor:mejor + w], 99))

@@ -10,7 +10,7 @@ import time
 
 import numpy as np
 
-from .. import espectro
+from .. import espectro, uhd_auto
 
 
 def uhd_disponible():
@@ -19,6 +19,14 @@ def uhd_disponible():
         return True, ""
     except Exception as e:                    # no instalado (Python normal) o DLL faltante
         return False, str(e)
+
+
+def uhd_version():
+    try:
+        import uhd
+        return uhd.get_version_string().replace("-release", "")
+    except Exception:
+        return ""
 
 
 def buscar_usrp():
@@ -38,7 +46,7 @@ def buscar_usrp():
 
 
 # ---------------------------------------------------------------------------
-#  Hardware real (USRP N210 + UBX-40)
+#  Hardware real (USRP X300/X310 + UBX-160, o N210 + UBX-40)
 # ---------------------------------------------------------------------------
 
 def _abrir(fn, *args):
@@ -46,10 +54,19 @@ def _abrir(fn, *args):
     direccion = args[-1]
     try:
         return fn(*args[:-1])
+    except uhd_auto.UhdIncompatible:
+        raise                                  # lo resuelve el panel (reinicio con otro UHD)
     except RuntimeError as e:
         if "No devices found" in str(e):
             raise RuntimeError(f"No se encontró el USRP ({direccion}). Revise que esté encendido, el cable Ethernet "
                                "y que la PC tenga la IP 192.168.10.1 / 255.255.255.0. Use «Buscar USRP».") from e
+        if "rfnoc_graph" in str(e) or "compat" in str(e).lower():
+            # El FPGA del equipo fue grabado con otra versión de UHD (p. ej. el X310 del lab necesita UHD 4.10)
+            raise RuntimeError(
+                f"El USRP ({direccion}) respondió, pero no se pudo inicializar: casi siempre es porque su FPGA "
+                f"corresponde a OTRA versión de UHD que la de este Python (UHD {uhd_version()}). "
+                "Abra el panel con iniciar_panel.bat (elige el UHD solo) y, si en esta PC hay un único UHD, "
+                "ejecute una vez instalar_uhd.bat. No reprograme el FPGA sin permiso del docente.") from e
         raise
 
 

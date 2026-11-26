@@ -206,6 +206,8 @@ function elegirGrupo(k) {
     if (!confirm(`Cambiar a «${infoGrupo(k).m.nombre}» cierra «${S.e.modos[modo]}»${enCurso}.\n\nLas capturas guardadas y la serie no se pierden. ¿Continuar?`)) return;
   }
   S.tabPendiente = POR_MODO[k][0];
+  // UHD bloquea Python mientras abre el equipo (un X300/X310 tarda ~15 s): la página espera y luego sigue sola
+  if (!esSim(k)) toast("Conectando con el USRP… un X300/X310 tarda unos 15 s; la página queda en pausa mientras tanto.");
   accion("modo", { modo: k });
 }
 const SUBTITULOS = { inicio: "Equipo, red y parámetros de config.yaml", calibrar: "Ajusta las ganancias con la señal en vivo",
@@ -257,7 +259,8 @@ async function tick(inmediato = false) {
     S.fallos++;
     if (S.fallos > 1) {
       const c = $("#chip-conexion");
-      c.className = "chip error"; c.lastElementChild.textContent = "Sin conexión con el panel";
+      if (S.e?.reinicio) { c.className = "chip aviso vivo"; c.lastElementChild.textContent = `Reiniciando con UHD ${S.e.reinicio.uhd}…`; }
+      else { c.className = "chip error"; c.lastElementChild.textContent = "Sin conexión con el panel"; }
     }
   } finally {
     enTick = false;
@@ -316,7 +319,7 @@ $("#registro-cab").onclick = () => $("#registro").classList.toggle("abierto");
 
 // ------------------------------------------------------------------ INICIO
 const GRUPOS = [
-  { titulo: "Equipo real", sub: "USRP N210 · lo que va al informe", clase: "real", modos: [
+  { titulo: "Equipo real", sub: "USRP · lo que va al informe", clase: "real", modos: [
     { k: "tx", nombre: "Transmisión", ic: "📶", txt: "Transmite la trama conocida en bucle (PC del compañero). El panel de Recepción puede controlarlo por la red.", req: "radioconda + USRP" },
     { k: "rx", nombre: "Recepción", ic: "📡", txt: "Captura I/Q, calibración en vivo, series 2.1–2.5, espectro, datos y reporte. Es la PC donde se analiza.", req: "radioconda + USRP",
       extra: { k: "lazo", txt: "🔁 Probar con un solo USRP" } },
@@ -330,7 +333,8 @@ function enFoco(el) { return el && document.activeElement === el; }
 function poner(sel, v) { const el = typeof sel === "string" ? $(sel) : sel; if (el && !enFoco(el)) el.value = v ?? ""; }
 
 function pintarInicio(e, forzar) {
-  $("#uhd-info").textContent = e.uhd_ok ? "UHD instalado en esta PC" : "Sin UHD: sólo simulación (use el Python de radioconda para los USRP)";
+  const otros = (e.uhd_lista || []).filter((v) => v !== e.uhd_version);
+  $("#uhd-info").textContent = e.uhd_ok ? `UHD ${e.uhd_version || ""} en uso${otros.length ? ` · también ${otros.join(", ")} (cambio automático)` : ""}` : "Sin UHD: sólo simulación (use el Python de radioconda para los USRP)";
   const conectando = e.trabajo.activo && e.trabajo.tipo === "conectar";
   $("#tarjeta-bienvenida").classList.toggle("oculto", !!e.modo);
   $("#tarjeta-equipo").classList.toggle("oculto", !e.modo);
@@ -428,7 +432,11 @@ $("#modos").addEventListener("click", (ev) => {
 });
 $("#equipo-acciones").addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-modo]");
-  if (b) { S.tabPendiente = "inicio"; accion("modo", { modo: b.dataset.modo }); }
+  if (b) {
+    S.tabPendiente = "inicio";
+    toast("Conectando con el USRP… un X300/X310 tarda unos 15 s; la página queda en pausa mientras tanto.");
+    accion("modo", { modo: b.dataset.modo });
+  }
   if (ev.target.closest("[data-salir]") && confirm(`¿Salir de «${S.e.modos[S.e.modo]}»? El equipo se cierra; los datos no se pierden.`)) accion("salir_modo");
 });
 $("#dispositivos").addEventListener("click", (ev) => { if (ev.target.id === "buscar") accion("buscar"); });

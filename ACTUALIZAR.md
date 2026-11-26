@@ -162,7 +162,34 @@ Si los tres funcionan, la actualización está completa.
 
 ---
 
-## 10. Volver a la versión anterior (si hiciera falta)
+## 10. USRP X300 / X310 (laboratorio, desde el 2026-11-26)
+
+El código funciona igual con los X300/X310 (UBX-160, ranura A). Lo único nuevo es la **versión de UHD**: cada USRP
+sólo funciona con la de su FPGA (X300 transmisor → UHD 4.8; X310 receptor → UHD 4.10).
+
+**Qué hacer, UNA sola vez por PC** (después basta con `git pull`):
+
+1. Actualizar el proyecto (sección 2 o 3).
+2. Doble clic en **`instalar_uhd.bat`**: agrega UHD 4.10 en el entorno `lab03uhd` (unos minutos, requiere internet;
+   no toca radioconda ni los USRP). Si ya estaba instalado, sólo lo informa.
+
+Desde ahí **todo es automático**:
+- `iniciar_panel.bat` prueba primero el UHD más nuevo; si el USRP necesita otro, el panel se reinicia solo con ese y
+  vuelve al mismo grupo.
+- Los scripts (`python rx.py ...`, `python tx.py`, ...) se relanzan solos con el UHD que sirve.
+- Cada PC recuerda qué UHD sirve a cada USRP (`.lab03_uhd.json`, no va a git). Para verlo: `python -m lab.uhd_auto`.
+
+Si ningún UHD instalado sirve para un USRP, el panel lo indica: consulte al docente. No reprograme el FPGA sin su permiso.
+
+Otros cambios de esta actualización:
+- `config.yaml` tiene la clave nueva **`equipo`** (texto del hardware que aparece en el reporte y en el informe LaTeX
+  como `\Equipo`). Si conserva su `config.yaml` anterior, agréguela a mano.
+- La "ventana más limpia" del escaneo ya no propone frecuencias fuera de la banda ISM (antes podía sugerir 2484.7 MHz).
+- Hay que **recalibrar las ganancias** con los X300/X310 y **no mezclar** capturas de N210 y X300/X310 en una misma serie.
+
+---
+
+## 11. Volver a la versión anterior (si hiciera falta)
 
 ```
 git log --oneline                 # la versión anterior es 7e4a693

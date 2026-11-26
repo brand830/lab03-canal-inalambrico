@@ -1,4 +1,4 @@
-# Práctica 3: Caracterización de un canal inalámbrico con USRP N210
+# Práctica 3: Caracterización de un canal inalámbrico con USRP (X300/X310 o N210)
 
 Python + API de UHD (sin bloques de GNU Radio). Dos PCs: **TX** (compañero) y **RX** (tú).
 Resultado: `reporte.html` (interactivo, Plotly, funciona sin internet) y el informe en LaTeX (`informe/`).
@@ -16,8 +16,8 @@ python panel.py --modo rx_sim   # arranca directo en un grupo: tx, rx, lazo, tx_
 ```
 | Grupo | Para qué | Necesita |
 |---|---|---|
-| **Transmisión** | encender/apagar la trama y su ganancia (controlable desde el panel de Recepción) | radioconda + USRP |
-| **Recepción** | calibrar en vivo, series 2.1-2.5, espectro, datos, reporte. Incluye *Probar con un solo USRP* (lazo) | radioconda + USRP |
+| **Transmisión** | encender/apagar la trama y su ganancia (controlable desde el panel de Recepción) | radioconda + USRP (ver *Versión de UHD*) |
+| **Recepción** | calibrar en vivo, series 2.1-2.5, espectro, datos, reporte. Incluye *Probar con un solo USRP* (lazo) | radioconda + USRP (ver *Versión de UHD*) |
 | **Transmisión simulada** | TX virtual: en la otra PC, para ensayar la coordinación entre las dos PCs | cualquier Python con numpy |
 | **Recepción simulada** | canal virtual con "verdad" conocida y editable; usa un TX virtual propio o la Transmisión simulada de otra PC | cualquier Python con numpy, scipy, pyyaml |
 
@@ -54,6 +54,8 @@ mezclaron ganancias) · **Reporte** (genera reporte + figuras LaTeX; exporta `.z
 | `lab/simulador.py` | canal sintético con parámetros conocidos (lo usan `simular.py` y el panel) | — |
 | `lab/generar.py`, `lab/espectro.py` | generación del reporte y cálculo del espectro (scripts y panel) | 2.6 |
 | `panel.py`, `lab/panel/` | panel web: `servidor.py` (HTTP), `nucleo.py` (lógica), `equipos.py` (USRP real/simulado), `web/` | todas |
+| `lab/uhd_auto.py`, `lab/lanzador.py` | elige solo la versión de UHD que sirve a cada USRP (panel y scripts) | — |
+| `iniciar_panel.bat`, `instalar_uhd.bat` | abrir el panel · instalar UNA vez el segundo UHD (4.10) en cada PC | — |
 
 ## Instalación (en las dos PCs)
 
@@ -61,6 +63,33 @@ Usar el Python de **radioconda** (trae UHD 4.8): `C:\Users\<usuario>\radioconda\
 ```
 python -m pip install plotly          # solo en la PC RX (reporte)
 ```
+
+### Versión de UHD: automática (importante con los X300/X310 del laboratorio)
+
+Cada USRP sólo funciona con la versión de UHD que corresponde al FPGA grabado en él, y en el laboratorio hay
+equipos con FPGA de distintas versiones:
+
+| USRP | FPGA | UHD que funciona |
+|---|---|---|
+| X300 (serie 310EE5F), transmisor | 39.2 | 4.8 (radioconda) |
+| X310 (serie 3110BD8), receptor | 39.3 | 4.10 |
+
+**El programa elige solo el UHD correcto.** Lo único que hay que hacer, **una sola vez por PC**, es doble clic en
+**`instalar_uhd.bat`**: agrega UHD 4.10 en un entorno aparte (`lab03uhd`) sin tocar radioconda ni los USRP. Después:
+
+- **Panel:** `iniciar_panel.bat` arranca con el UHD más nuevo; si el USRP elegido necesita otro, el panel se reinicia
+  solo con ese UHD (unos segundos) y vuelve al mismo grupo. La página se reconecta sola.
+- **Scripts** (`rx.py`, `tx.py`, `escanear.py`, `prueba_lazo.py`): se usan igual que siempre con el Python de radioconda;
+  si el USRP necesita otro UHD, el script se relanza solo con ese.
+- La PC **recuerda** qué UHD sirve a cada USRP (por número de serie, en `.lab03_uhd.json`, que no va a git): la
+  próxima vez arranca directo con el correcto. Ver lo que sabe: `python -m lab.uhd_auto`.
+
+Con un USRP nuevo (por ejemplo un N210) funciona igual: se prueba el UHD más nuevo y, si no sirve, el otro.
+Si ninguno sirve, el panel lo dice: hay que preguntar al docente qué versión de UHD tiene ese FPGA.
+**No reprogramar el FPGA** (`uhd_image_loader`) sin permiso del docente: afecta a todos los que usan ese equipo.
+
+**X300/X310:** el programa usa la **ranura A** (canal 0, tarjeta UBX-160): conectar las antenas a los puertos
+**TX/RX** y **RX2 de la ranura A**. Abrir un X300/X310 tarda unos 15 s (el panel queda en pausa mientras tanto).
 Red: tarjeta Ethernet en `192.168.10.1 / 255.255.255.0`; el USRP en `192.168.10.2`.
 Verificar con `python -c "import uhd; print(uhd.find(''))"`. Si Windows pregunta, permitir Python en el firewall
 (la red Ethernet queda como "Pública").
@@ -69,11 +98,13 @@ Verificar con `python -c "import uhd; print(uhd.find(''))"`. Si Windows pregunta
 
 | | USRP TX (compañero) | USRP RX (tú) |
 |---|---|---|
-| Antena 2.4/5 GHz (3 dBi) | **RF1 = TX/RX** (único puerto que transmite) | **RF2 = RX2** |
+| Antena 2.4/5 GHz (3 dBi) | **TX/RX** (único puerto que transmite; RF1 en el N210, ranura A en el X300/X310) | **RX2** (RF2 en el N210, ranura A en el X300/X310) |
 | Puerto en `config.yaml` | `tx.antena: TX/RX` | `rx.antena: RX2` |
 
 - Frecuencia: **2.473 GHz** (λ = 12.1 cm). Es el hueco más limpio que medimos en la banda ISM (2468-2478 MHz).
-  Al inicio de cada sesión, con el TX apagado: `python escanear.py`.
+  Al inicio de cada sesión, con el TX apagado: `python escanear.py` (o *Recepción → Espectro*). La "ventana más
+  limpia" sólo se busca **dentro de la banda ISM** (2400–2483.5 MHz). El 2026-11-26, con el X310, 2473 MHz siguió
+  siendo la mejor opción (el WiFi canal 11 llega hasta ~2473 MHz y hay ráfagas de Bluetooth en toda la banda).
 - Antenas verticales, a la misma altura (~1 m), sin personas en el trayecto.
 - Copiar a la PC del compañero: `tx.py`, `config.yaml` y la carpeta `lab/`.
 
@@ -130,9 +161,9 @@ python reporte.py --sim           # -> salida_sim/reporte_simulado.html (con ban
 Los datos simulados son sólo para verificar el código: **no van en el informe**.
 
 ## Notas técnicas
-- **Potencia en dBFS** (respecto a la escala completa del ADC). El N210 no está calibrado en dBm, pero para
+- **Potencia en dBFS** (respecto a la escala completa del ADC). El USRP no está calibrado en dBm, pero para
   estimar *n*, atenuaciones y desvanecimientos sólo importan las diferencias.
-- **CFO:** los dos N210 tienen osciladores independientes (±2.5 ppm → hasta unos ±12 kHz entre ambos). Se estima por
+- **CFO:** los dos USRP tienen osciladores independientes (±2.5 ppm → hasta unos ±12 kHz entre ambos). Se estima por
   trama (rango ±19.5 kHz) y se corrige antes de estimar el canal.
 - **Resolución de h(τ):** ≈ 1/B = 125 ns (37 m de diferencia de recorrido). En interiores varios ecos se funden en uno;
   se compara el ensanchamiento (τ_rms frente al de un trayecto ideal, ~70 ns) y la selectividad de |H(f)|.

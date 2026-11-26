@@ -1,8 +1,13 @@
-"""Control del USRP N210 (UBX-40) con la API de Python de UHD (sin GNU Radio)."""
+"""Control del USRP con la API de Python de UHD (sin GNU Radio).
+
+Probado con X300/X310 + UBX-160 (se usa la ranura A = canal 0) y pensado también para N210 + UBX-40.
+"""
 import time
 
 import numpy as np
 import uhd
+
+from . import uhd_auto
 
 
 def _esperar_lo(u, sensor_fn, nombres_fn, timeout=2.0):
@@ -18,7 +23,7 @@ def _esperar_lo(u, sensor_fn, nombres_fn, timeout=2.0):
 
 def abrir_rx(cfg):
     c = cfg["rx"]
-    u = uhd.usrp.MultiUSRP(c["direccion"])
+    u = uhd_auto.abrir_multiusrp(c["direccion"])        # si este UHD no sirve para el USRP, usa otro
     u.set_rx_rate(cfg["tasa_muestreo"], 0)
     u.set_rx_freq(uhd.types.TuneRequest(cfg["frecuencia_hz"]), 0)
     u.set_rx_gain(float(c["ganancia_db"]), 0)
@@ -35,7 +40,7 @@ def abrir_rx(cfg):
 
 def abrir_tx(cfg, u=None):
     c = cfg["tx"]
-    u = u or uhd.usrp.MultiUSRP(c["direccion"])
+    u = u or uhd_auto.abrir_multiusrp(c["direccion"])
     u.set_tx_rate(cfg["tasa_muestreo"], 0)
     u.set_tx_freq(uhd.types.TuneRequest(cfg["frecuencia_hz"]), 0)
     u.set_tx_gain(float(c["ganancia_db"]), 0)

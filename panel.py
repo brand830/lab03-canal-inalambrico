@@ -41,11 +41,11 @@ def main():
         for ip in ips_locales():
             print(f"   desde otra PC / celular: http://{ip}:{a.puerto}")
         print("   (si no conecta: permitir Python en el Firewall de Windows)")
-    print(f"UHD: {'sí' if panel.uhd_ok else 'no (sólo simulación)'}  |  Ctrl+C para salir")
-    if panel.uhd_ok:
-        panel.buscar_dispositivos()
+    print(f"UHD: {panel.uhd_version if panel.uhd_ok else 'no (sólo simulación)'}  |  Ctrl+C para salir")
     if a.modo:
-        panel.elegir_modo(a.modo)
+        panel.elegir_modo(a.modo)            # (sin buscar USRP en paralelo mientras se abre uno)
+    elif panel.uhd_ok:
+        panel.buscar_dispositivos()
     if not a.no_abrir:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try:

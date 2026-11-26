@@ -1,20 +1,22 @@
 # =====================================================================
-#  Práctica 3 - Redes Inalámbricas: caracterización de canal con USRP N210
+#  Práctica 3 - Redes Inalámbricas: caracterización de canal con USRP (X300/X310 o N210)
 #  Mantener TODOS estos valores constantes durante cada serie de medidas.
 # =====================================================================
 
+equipo: "USRP X300 (TX) + USRP X310 (RX), tarjetas UBX-160 (10 MHz – 6 GHz), relojes independientes"   # aparece en el reporte
+
 frecuencia_hz: 2.473e9        # hueco limpio medido en el lab (2468-2478 MHz, dentro de ISM)
-tasa_muestreo: 10.0e6         # 100 MHz / 10 -> tasa exacta en el N210
+tasa_muestreo: 10.0e6         # exacta: 200 MHz / 20 (X300/X310) o 100 MHz / 10 (N210)
 
 tx:                           # PC del compañero (USRP transmisor)
   direccion: "addr=192.168.10.2"
   antena: "TX/RX"             # RF1: único puerto que transmite -> antena 2.4 GHz aquí
-  ganancia_db: 10             # 0 - 31.5 dB (UBX-40). Ajustar UNA vez con 'rx.py prueba' y no tocar
+  ganancia_db: 10             # 0 - 31.5 dB (UBX). Ajustar UNA vez con 'rx.py prueba' y no tocar
 
 rx:                           # Tu PC (USRP receptor)
   direccion: "addr=192.168.10.2"
   antena: "RX2"               # RF2: antena 2.4 GHz
-  ganancia_db: 25             # 0 - 38 dB (UBX-40). Fija durante toda la serie
+  ganancia_db: 25             # 0 - 31.5 dB (UBX; UHD recorta si se pide más). Fija durante toda la serie
 
 senal:
   n_fft: 256                  # longitud del símbolo de entrenamiento (muestras)

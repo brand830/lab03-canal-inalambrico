@@ -10,6 +10,11 @@ salida_sim/
 # Exportaciones del panel web
 exportes/
 
+# Memoria local de qué UHD sirve a cada USRP (propia de cada PC)
+.lab03_uhd.json
+.lab03_uhd.tmp
+.lab03_reinicio.json
+
 # Generados por reporte.py
 reporte.html
 informe/figs/

@@ -7,6 +7,7 @@ import csv
 import io
 import json
 import math
+import os
 import socket
 import threading
 import time
@@ -27,7 +28,10 @@ from ..datos import (EXPERIMENTOS, carpeta_datos, carpeta_papelera, cargar_captu
 from ..procesamiento import avisos_captura, db, metricas_pdp, procesar_captura, respuesta_impulso
 from ..senal import construir_senal
 from ..simulador import PARAMETROS_DEFECTO, MundoSimulado
+from .. import uhd_auto
 from . import equipos
+
+uhd_auto.EN_PANEL = True        # en el panel, el cambio de UHD lo hace el lanzador (reinicio del proceso)
 
 # Cuatro grupos: rol (Transmisión / Recepción) x equipo (real / simulado).
 # "lazo" es una variante de Recepción real: un solo USRP transmite y recibe.
@@ -46,6 +50,10 @@ CARPETA_EXPORTES = RAIZ / "exportes"
 
 class Ocupado(Exception):
     pass
+
+
+class Reinicio(Exception):
+    """El USRP necesita otro UHD: el panel se cierra con el código 75 y el lanzador lo reabre."""
 
 
 class TxRemoto:
@@ -154,6 +162,13 @@ class Panel:
         self.mundo = None
         self._cargar_cfg()
         self.uhd_ok, self.uhd_error = equipos.uhd_disponible()
+        self.uhd_version = equipos.uhd_version() if self.uhd_ok else ""
+        self.con_lanzador = bool(os.environ.get("LAB03_LANZADOR"))
+        try:
+            self.uhd_lista = [v for _, v in json.loads(os.environ.get("LAB03_UHD_LISTA", "[]"))]
+        except Exception:
+            self.uhd_lista = []
+        self.reinicio = None
         self.dispositivos, self.buscando = [], False
         self._log, self._log_id = deque(maxlen=500), 0
         self.trabajo = dict(tipo=None, activo=False, texto="", progreso=0, total=0, error="")
@@ -166,7 +181,7 @@ class Panel:
         self.ultimo_reporte = None
         self.ultimo_export = None
         self._cache_meta = {}
-        self.log(f"Panel iniciado. UHD {'disponible' if self.uhd_ok else 'NO disponible: sólo simulación'}.")
+        self.log(f"Panel iniciado. UHD {self.uhd_version if self.uhd_ok else 'NO disponible: sólo simulación'}.")
         threading.Thread(target=self._vigilar_remoto, daemon=True, name="remoto").start()
 
     # ------------------------------------------------------------------ util
@@ -254,16 +269,20 @@ class Panel:
             elif modo == "tx_sim":
                 time.sleep(0.6)
                 self.tx = equipos.TxSim(cfg, sen)
-            elif modo == "rx":
-                self.rx = equipos.RxUsrp(cfg)
-            elif modo == "tx":
-                self.tx = equipos.TxUsrp(cfg, sen)
-            elif modo == "lazo":
-                cfg_l = json.loads(json.dumps(cfg))
-                cfg_l["tx"]["direccion"] = cfg_l["rx"]["direccion"]
-                cfg_l["tx"]["ganancia_db"] = 0.0           # potencia baja: TX y RX están a centímetros
-                self.rx = equipos.RxUsrp(cfg_l)
-                self.tx = equipos.TxUsrp(cfg_l, sen, u=self.rx.u)
+            else:
+                try:
+                    if modo == "rx":
+                        self.rx = equipos.RxUsrp(cfg)
+                    elif modo == "tx":
+                        self.tx = equipos.TxUsrp(cfg, sen)
+                    elif modo == "lazo":
+                        cfg_l = json.loads(json.dumps(cfg))
+                        cfg_l["tx"]["direccion"] = cfg_l["rx"]["direccion"]
+                        cfg_l["tx"]["ganancia_db"] = 0.0   # potencia baja: TX y RX están a centímetros
+                        self.rx = equipos.RxUsrp(cfg_l)
+                        self.tx = equipos.TxUsrp(cfg_l, sen, u=self.rx.u)
+                except uhd_auto.UhdIncompatible as e:
+                    self._cambiar_uhd(modo, e)
             b = self.persist.get("bloqueo")
             if b:                                           # al reabrir, respetar las ganancias bloqueadas
                 if self.rx and b.get("rx_ganancia") is not None:
@@ -278,6 +297,24 @@ class Panel:
         except Exception:
             self.modo = None
             raise
+
+    def _cambiar_uhd(self, modo, e):
+        """El USRP necesita otro UHD: pedir al lanzador que reinicie el panel con ese Python."""
+        if not (self.con_lanzador and e.siguiente):
+            extra = "" if self.con_lanzador else (" Abra el panel con iniciar_panel.bat para que cambie de UHD "
+                                                  "automáticamente.")
+            raise RuntimeError(str(e) + extra)
+        py, ver = e.siguiente
+        motivo = f"{e} Cambiando a UHD {ver}: el panel se reinicia solo (unos segundos)."
+        uhd_auto.REINICIO.write_text(json.dumps(dict(modo=modo, python=py, uhd=ver, motivo=str(e)),
+                                                ensure_ascii=False), encoding="utf-8")
+        self.reinicio = dict(uhd=ver, motivo=str(e))
+
+        def _salir():
+            time.sleep(2.0)                           # deja que la página vea el aviso
+            os._exit(uhd_auto.CODIGO_REINICIO)
+        threading.Thread(target=_salir, daemon=True).start()
+        raise Reinicio(motivo)
 
     # ------------------------------------------------------------------ trabajos
     def _conectar_tx_sim(self):
@@ -312,6 +349,11 @@ class Panel:
                 fn(*args)
             except Cancelado:
                 self.log(f"{texto} cancelado.", "aviso")
+            except Reinicio as e:
+                self.trabajo["texto"] = str(e)
+                self.log(str(e))
+                if tipo == "conectar":
+                    self.modo = None
             except Exception as e:
                 self.trabajo["error"] = str(e)
                 self.log(f"Error en '{tipo}': {e}", "error")
@@ -820,7 +862,8 @@ class Panel:
         with self.lock:
             logs = [x for x in self._log if x["id"] > log_desde]
         e = dict(
-            modo=self.modo, modos=MODOS, uhd_ok=self.uhd_ok, uhd_error=self.uhd_error,
+            modo=self.modo, modos=MODOS, uhd_ok=self.uhd_ok, uhd_error=self.uhd_error, uhd_version=self.uhd_version,
+            uhd_lista=self.uhd_lista, con_lanzador=self.con_lanzador, reinicio=self.reinicio,
             dispositivos=self.dispositivos, buscando=self.buscando,
             trabajo={k: v for k, v in self.trabajo.items()}, log=logs,
             ver=dict(ultima=self.ver_ultima, escaneo=self.ver_escaneo, serie=self.ver_serie),

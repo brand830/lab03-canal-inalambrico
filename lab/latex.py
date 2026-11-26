@@ -134,6 +134,10 @@ def resultados_tex(A, cfg, ruta):
         L.append(rf"\newcommand{{\{nombre}}}{{{valor}}}")
 
     mac("frecMHz", f"{cfg['frecuencia_hz'] / 1e6:.1f}")
+    eq = str(cfg.get("equipo", "USRP + UBX"))
+    for a, b in (("\\", ""), ("&", r"\&"), ("%", r"\%"), ("#", r"\#"), ("_", r"\_"), ("–", "--")):
+        eq = eq.replace(a, b)
+    mac("Equipo", eq)
     mac("lambdacm", f"{cfg['lambda_m'] * 100:.2f}")
     D = A["distancia"]
     if D and "n" in D:

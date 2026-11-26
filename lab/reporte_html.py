@@ -62,14 +62,14 @@ amplitud constante → espectro plano, ideal para estimar H(f) = Y(f)/X(f).</p>
 <ul>
 <li><b>Detección:</b> métrica de Schmidl-Cox M(d) = |Σ r*[d+m] r[d+m+N]|² / (E₁E₂), insensible al desfase de
 frecuencia (CFO) entre los dos USRP; vale ≈1 sobre la trama y ≈0 con ruido.</li>
-<li><b>CFO:</b> ∠P/(2πN) · f<sub>s</sub>, rango ±{sen.fs / (2 * sen.N) / 1e3:.1f} kHz (los osciladores del N210 son de ±2.5 ppm).</li>
+<li><b>CFO:</b> ∠P/(2πN) · f<sub>s</sub>, rango ±{sen.fs / (2 * sen.N) / 1e3:.1f} kHz (osciladores independientes de ±2.5 ppm en cada USRP).</li>
 <li><b>Sincronismo fino:</b> correlación cruzada con el preámbulo conocido tras corregir el CFO.</li>
 <li><b>Potencia (2.1d):</b> P = media(|r|²) en la trama − ruido; el ruido se mide en el silencio con
 mediana(|r|²)/ln 2 (robusto a ráfagas WiFi/Bluetooth). Se descartan tramas con SNR &lt; {cfg['procesamiento']['snr_minimo_db']} dB o atípicas (&gt; 3·MAD).</li>
 <li><b>Canal:</b> la 1ª repetición actúa como prefijo cíclico ({sen.N / sen.fs * 1e6:.1f} µs ≫ retardos en interiores),
 las otras {sen.R - 1} se promedian en frecuencia.</li>
 </ul>
-<p class="nota">Unidades: dBFS = dB respecto a la escala completa del ADC (el N210 no está calibrado en potencia
+<p class="nota">Unidades: dBFS = dB respecto a la escala completa del ADC (el USRP no está calibrado en potencia
 absoluta); sirve para comparar mientras las ganancias se mantengan fijas.</p>"""
     if not S:
         return txt + _vacio("python rx.py prueba")
@@ -353,8 +353,8 @@ def generar_html(A, sen, cfg, simulado, n_caps):
         ["frecuencia portadora", f"{cfg['frecuencia_hz'] / 1e6:.3f} MHz (λ = {cfg['lambda_m'] * 100:.2f} cm)"],
         ["tasa de muestreo / ancho de banda", f"{sen.fs / 1e6:.1f} MS/s / {sen.ancho_banda / 1e6:.2f} MHz"],
         ["ganancias TX / RX", f"{cfg['tx']['ganancia_db']} dB / {cfg['rx']['ganancia_db']} dB"],
-        ["antenas TX / RX", f"{cfg['tx']['antena']} (RF1) / {cfg['rx']['antena']} (RF2) — 3 dBi, 2.4/5 GHz"],
-        ["hardware", "2 × USRP N210 r4 + UBX-40 (10 MHz – 6 GHz), relojes independientes"],
+        ["antenas TX / RX", f"{cfg['tx']['antena']} / {cfg['rx']['antena']} — 3 dBi, 2.4/5 GHz"],
+        ["hardware", cfg.get("equipo", "USRP + UBX")],
         ["capturas procesadas", str(n_caps)],
     ])
     secciones = [
@@ -372,7 +372,7 @@ def generar_html(A, sen, cfg, simulado, n_caps):
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Práctica 3 — Canal inalámbrico</title>
 <style>{CSS}</style><script>{get_plotlyjs()}</script></head><body>{banda}
 <header><div class="in"><h1>Práctica 3 — Caracterización experimental de un canal inalámbrico</h1>
-<p>Redes Inalámbricas · USRP N210 + Python (UHD) · generado {datetime.now():%Y-%m-%d %H:%M}</p></div></header>
+<p>Redes Inalámbricas · USRP + Python (UHD) · generado {datetime.now():%Y-%m-%d %H:%M}</p></div></header>
 <nav><div class="in"><a href="#conf">Config</a>{nav}</div></nav>
 <main><section id="conf"><h2>Configuración del sistema</h2>{conf}
 <p class="nota">Todos los parámetros se mantuvieron fijos dentro de cada serie de medidas.</p></section>
