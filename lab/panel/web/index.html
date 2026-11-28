@@ -116,6 +116,36 @@
 </section>
 
 <!-- ======================= CALIBRAR ======================= -->
+<!-- ======================= SEÑAL I/Q ======================= -->
+<section class="vista" id="v-senal">
+  <div class="rejilla">
+    <div class="tarjeta c12">
+      <h2>Muestras I/Q recibidas <span class="der chico suave" id="sq-fuente"></span></h2>
+      <p class="chico suave" id="sq-info">Inicie el monitor (Calibrar) o mida un punto: aquí se muestra la trama de mejor SNR
+        de la última captura. También puede abrir una captura guardada desde <b>Datos → Ver I/Q</b>.</p>
+      <div class="fila" id="sq-acciones"></div>
+    </div>
+    <div class="tarjeta c12">
+      <h2>1 · I(t) y Q(t)</h2>
+      <p class="chico suave">Componentes en fase (I) y en cuadratura (Q) tal como llegan del USRP (banda base, 10 MS/s).
+        La zona sombreada es la trama: 4 repeticiones del símbolo Zadoff-Chu (líneas punteadas); después, el silencio (sólo ruido).</p>
+      <div class="graf" id="sq-tiempo"></div>
+    </div>
+    <div class="tarjeta c6">
+      <h2>2 · Constelación I vs Q (muestras)</h2>
+      <p class="chico suave">Cada muestra como un punto. La trama forma una nube (la señal Zadoff-Chu en el tiempo no es
+        una constelación QAM); el silencio, un punto pequeño en el centro (ruido). Si el ADC satura, la nube se ve cortada en un cuadrado.</p>
+      <div class="graf alta" id="sq-nube"></div>
+    </div>
+    <div class="tarjeta c6">
+      <h2>3 · Constelación por subportadora</h2>
+      <p class="chico suave">Los <span id="sq-nsub">204</span> símbolos Zadoff-Chu recibidos, Y(k) = H(k)·X(k). Como la Zadoff-Chu
+        tiene amplitud constante, forman un <b>anillo</b>: cuanto más delgado, más plano el canal y menor el ruido.</p>
+      <div class="graf alta" id="sq-sub"></div>
+    </div>
+  </div>
+</section>
+
 <section class="vista" id="v-calibrar">
   <div class="rejilla">
     <div class="tarjeta c4 pila">
@@ -248,7 +278,8 @@
         <tbody id="d-tabla"></tbody></table></div>
     </div>
     <div class="c5 pila">
-      <div class="tarjeta"><h2>Vista de la captura <span class="der chico suave" id="dv-nombre"></span></h2>
+      <div class="tarjeta"><h2>Vista de la captura <span class="der chico suave" id="dv-nombre"></span>
+        <button class="b chico" id="dv-iq" disabled title="Ver sus muestras I/Q y constelaciones">〰 Ver I/Q</button></h2>
         <div id="dv-meta" class="chico suave">Elija "Ver" en una fila.</div>
         <div class="kpis" id="dv-kpis" style="margin-top:8px"></div><ul class="avisos" id="dv-avisos" style="margin-top:8px"></ul></div>
       <div class="tarjeta"><div class="graf baja" id="dv-tramas"></div><div class="graf baja" id="dv-canal"></div>

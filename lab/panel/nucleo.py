@@ -149,7 +149,40 @@ def paquete_captura(iq, res, sen, cfg, overflows=0):
         sel = (tau > -0.3e-6) & (tau < 1.5e-6)
         out["pdp"] = dict(tau_ns=tau[sel] * 1e9, p_db=db(pdp[sel] / pdp.max()), tau_rms_ns=m["tau_rms_s"] * 1e9,
                           componentes=[(t * 1e9, p) for t, p in m["componentes"]])
+        out["iq"] = vista_iq(iq, res, sen, cfg)
     return out
+
+
+def vista_iq(iq, res, sen, cfg, antes=200, despues=1200):
+    """Sólo para graficar (apartado "Señal I/Q"); no cambia ningún resultado.
+
+    Toma la trama válida de mayor SNR y devuelve: sus muestras I(t), Q(t) crudas; la nube I vs Q de la trama
+    y del silencio; y los símbolos por subportadora Y(k) = H(k)·X(k) con el canal H ya estimado.
+    """
+    v = np.flatnonzero(res["valida"])
+    LP, fs = sen.largo_preambulo, sen.fs
+    G = int(cfg["procesamiento"]["guarda_muestras"])
+    ini = res["inicio"].astype(int)
+    cands = [i for i in v if ini[i] - antes >= 0 and ini[i] + LP + max(despues, G + 512) <= len(iq)]
+    if not cands:
+        return None
+    k = max(cands, key=lambda i: res["snr_db"][i])
+    s = int(ini[k])
+    seg = np.asarray(iq[s - antes:s + LP + despues])
+    trama = np.asarray(iq[s:s + LP:2])                       # nube: 1 de cada 2 muestras basta
+    silencio = np.asarray(iq[s + LP + G:s + LP + G + 512:2])
+    Y = res["H"][k] * sen.X                                  # símbolos recibidos por subportadora
+    Y = Y / np.mean(np.abs(Y))
+    X = sen.X / np.mean(np.abs(sen.X))
+    return dict(
+        trama=dict(numero=int(np.searchsorted(v, k)) + 1, de=int(len(v)), snr_db=float(res["snr_db"][k]),
+                   t_ms=s / fs * 1e3, n_us=sen.N / fs * 1e6, rep=int(sen.R), largo_us=LP / fs * 1e6),
+        tiempo=dict(t0_us=-antes / fs * 1e6, dt_us=1e6 / fs, i=seg.real.astype(np.float32),
+                    q=seg.imag.astype(np.float32)),
+        nube=dict(tr_i=trama.real.astype(np.float32), tr_q=trama.imag.astype(np.float32),
+                  si_i=silencio.real.astype(np.float32), si_q=silencio.imag.astype(np.float32)),
+        sub=dict(y_re=Y.real, y_im=Y.imag, x_re=X.real, x_im=X.imag, n=int(len(X))),
+    )
 
 
 class Panel:
@@ -280,7 +313,7 @@ class Panel:
                         cfg_l["tx"]["direccion"] = cfg_l["rx"]["direccion"]
                         cfg_l["tx"]["ganancia_db"] = 0.0   # potencia baja: TX y RX están a centímetros
                         self.rx = equipos.RxUsrp(cfg_l)
-                        self.tx = equipos.TxUsrp(cfg_l, sen, u=self.rx.u)
+                        self.tx = equipos.TxUsrp(cfg_l, sen, u=self.rx.u, hilo=self.rx.hilo)
                 except uhd_auto.UhdIncompatible as e:
                     self._cambiar_uhd(modo, e)
             b = self.persist.get("bloqueo")

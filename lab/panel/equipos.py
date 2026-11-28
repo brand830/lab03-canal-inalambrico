@@ -5,6 +5,7 @@
 
 Así el resto del panel no sabe (ni le importa) si hay hardware o no.
 """
+import queue
 import threading
 import time
 
@@ -70,6 +71,42 @@ def _abrir(fn, *args):
         raise
 
 
+class HiloUHD:
+    """Ejecuta TODAS las llamadas a UHD de un equipo en un mismo hilo dedicado.
+
+    El driver del N210 (usrp2) falla si el equipo se abre en un hilo y se recibe en otro
+    ("recv buffer smaller than vrt packet offset" / "bad vrt header"); en el panel, "conectar" y
+    "monitor"/"medir" son hilos distintos. Con un único hilo funciona con N210 y con X300/X310.
+    """
+
+    def __init__(self, nombre):
+        self._cola = queue.Queue()
+        threading.Thread(target=self._bucle, daemon=True, name=nombre).start()
+
+    def _bucle(self):
+        while True:
+            fn, args, res = self._cola.get()
+            if fn is None:
+                return
+            try:
+                res["valor"] = fn(*args)
+            except BaseException as e:            # se re-lanza en el hilo que pidió la llamada
+                res["error"] = e
+            finally:
+                res["listo"].set()
+
+    def llamar(self, fn, *args):
+        res = {"listo": threading.Event()}
+        self._cola.put((fn, args, res))
+        res["listo"].wait()
+        if "error" in res:
+            raise res["error"]
+        return res.get("valor")
+
+    def terminar(self):
+        self._cola.put((None, None, None))
+
+
 class RxUsrp:
     simulado = False
 
@@ -77,39 +114,52 @@ class RxUsrp:
         from .. import usrp
         self._usrp = usrp
         self.cfg = cfg
-        self.u, self.st = _abrir(usrp.abrir_rx, cfg, cfg["rx"]["direccion"])
         self.lock = threading.RLock()
+        self.hilo = HiloUHD("uhd-rx")
+        try:
+            self.u, self.st = self.hilo.llamar(_abrir, usrp.abrir_rx, cfg, cfg["rx"]["direccion"])
+        except Exception:
+            self.hilo.terminar()
+            raise
 
     def estado(self):
         with self.lock:
-            return self._usrp.estado(self.u, "rx")
+            return self.hilo.llamar(self._usrp.estado, self.u, "rx")
 
     def fijar_ganancia(self, db):
         with self.lock:
-            self.u.set_rx_gain(float(db), 0)
+            self.hilo.llamar(self.u.set_rx_gain, float(db), 0)
 
     def capturar(self, n, descartar=0, punto=None):
         with self.lock:
-            return self._usrp.capturar(self.st, n, descartar)
+            return self.hilo.llamar(self._usrp.capturar, self.st, n, descartar)
 
     def escanear(self, inicio_hz, fin_hz, al_avanzar=None, tx_activo=False):
         with self.lock:
-            return self._usrp.escanear(self.u, self.st, self.cfg, inicio_hz, fin_hz, promedios=200,
-                                       al_avanzar=al_avanzar)
+            return self.hilo.llamar(lambda: self._usrp.escanear(self.u, self.st, self.cfg, inicio_hz, fin_hz,
+                                                                promedios=200, al_avanzar=al_avanzar))
 
     def cerrar(self):
-        self.st = None
-        self.u = None
+        def _soltar():                             # el equipo se libera en su propio hilo
+            self.st = None
+            self.u = None
+        try:
+            self.hilo.llamar(_soltar)
+        finally:
+            self.hilo.terminar()
 
 
 class TxUsrp:
     simulado = False
 
-    def __init__(self, cfg, sen, u=None):
+    def __init__(self, cfg, sen, u=None, hilo=None):
         from .. import usrp
         self._usrp = usrp
         self.cfg, self.sen = cfg, sen
-        self.u, self.st = _abrir(usrp.abrir_tx, cfg, u, cfg["tx"]["direccion"])
+        if hilo is not None:                       # lazo: mismo equipo y mismo hilo UHD que el receptor
+            self.u, self.st = hilo.llamar(_abrir, usrp.abrir_tx, cfg, u, cfg["tx"]["direccion"])
+        else:
+            self.u, self.st = _abrir(usrp.abrir_tx, cfg, u, cfg["tx"]["direccion"])
         self._hilo = None
         self._parar = threading.Event()
         self.contador = {"enviados": 0}

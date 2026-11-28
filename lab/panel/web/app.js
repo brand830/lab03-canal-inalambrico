@@ -12,18 +12,18 @@ const S = {
   claveModo: null, claveCfg: null, claveSim: null, claveTx: null, ultimoError: null, fallos: 0,
 };
 
-const TABS = { inicio: "Inicio", calibrar: "Calibrar", medir: "Medir", espectro: "Espectro", datos: "Datos",
+const TABS = { inicio: "Inicio", senal: "Señal I/Q", calibrar: "Calibrar", medir: "Medir", espectro: "Espectro", datos: "Datos",
                reporte: "Reporte", transmisor: "Transmisor", guia: "Guía" };
 // Apartados de cada grupo (en la barra izquierda, debajo del grupo activo). "guia" es general.
 const POR_MODO = {
   null: ["inicio", "guia"],
-  rx: ["inicio", "calibrar", "medir", "espectro", "datos", "reporte", "guia"],
-  lazo: ["inicio", "calibrar", "medir", "espectro", "datos", "reporte", "guia"],
-  rx_sim: ["inicio", "calibrar", "medir", "espectro", "datos", "reporte", "guia"],
+  rx: ["inicio", "senal", "calibrar", "medir", "espectro", "datos", "reporte", "guia"],
+  lazo: ["inicio", "senal", "calibrar", "medir", "espectro", "datos", "reporte", "guia"],
+  rx_sim: ["inicio", "senal", "calibrar", "medir", "espectro", "datos", "reporte", "guia"],
   tx: ["transmisor", "inicio", "guia"],
   tx_sim: ["transmisor", "inicio", "guia"],
 };
-const ICONO_TAB = { inicio: "⚙", calibrar: "🎚", medir: "📏", espectro: "📊", datos: "🗂", reporte: "📄", transmisor: "📶", guia: "📘" };
+const ICONO_TAB = { inicio: "⚙", senal: "〰", calibrar: "🎚", medir: "📏", espectro: "📊", datos: "🗂", reporte: "📄", transmisor: "📶", guia: "📘" };
 const etiquetaTab = (t) => (t === "inicio" ? (S.e?.modo ? "Configuración" : "Inicio") : TABS[t]);
 // Cuatro grupos: rol (Transmisión / Recepción) x equipo (real / simulado)
 const esSim = (m) => m === "rx_sim" || m === "tx_sim";
@@ -210,7 +210,7 @@ function elegirGrupo(k) {
   if (!esSim(k)) toast("Conectando con el USRP… un X300/X310 tarda unos 15 s; la página queda en pausa mientras tanto.");
   accion("modo", { modo: k });
 }
-const SUBTITULOS = { inicio: "Equipo, red y parámetros de config.yaml", calibrar: "Ajusta las ganancias con la señal en vivo",
+const SUBTITULOS = { inicio: "Equipo, red y parámetros de config.yaml", senal: "Las muestras I/Q recibidas y sus constelaciones", calibrar: "Ajusta las ganancias con la señal en vivo",
                      medir: "Captura y revisa cada punto de la serie", espectro: "Busca la ventana más limpia de la banda",
                      datos: "Revisa y ordena las capturas guardadas", reporte: "Procesa todo y exporta los resultados",
                      transmisor: "Enciende la trama y controla su ganancia", guia: "Qué pide cada sección y cómo hacerlo" };
@@ -222,6 +222,7 @@ function irA(tab) {
   const v = document.getElementById("v-" + tab);
   setTimeout(() => redimensionar(v), 30);
   if (tab === "datos") cargarDatos();
+  if (tab === "senal") pintarSenal();
   if (tab === "transmisor" || tab === "guia") cargarSenal();
 }
 $("#nav").addEventListener("click", (ev) => {
@@ -542,6 +543,7 @@ async function cargarUltima() {
     kpisCaptura("med-kpis", c.resumen); avisosLista("med-avisos", c.avisos);
     graficasCaptura("cal", c);
     graficasCaptura("med", c, ["canal", "pdp"]);
+    if (S.tab === "senal" && !S.senalFuente) pintarSenal();
   } catch (_) { /* reintenta en el siguiente ciclo */ }
 }
 
@@ -697,10 +699,10 @@ function graficaSerie(s) {
     } else {
       const piso = Math.floor(Math.min(...Pm) / 5) * 5 - 5;       // las barras nacen abajo (dBFS es negativo)
       plot("sg-graf", [{ x: pts.map((p) => p.punto.etiqueta), y: Pm.map((p) => p - piso), base: piso, type: "bar", customdata: Pm,
-        marker: { color: pts.map((p) => (p === ref ? O : A)) }, text: Pm.map((p) => (Pref !== null ? `−${f(Pref - p, 1)} dB` : "")),
+        marker: { color: pts.map((p) => (p === ref ? O : A)) }, text: Pm.map((p) => (Pref !== null ? `${p - Pref >= 0 ? "+" : "−"}${f(Math.abs(p - Pref), 1)} dB` : "")),
         textposition: "outside", cliponaxis: false, hovertemplate: "%{x}<br>%{customdata:.2f} dBFS<extra></extra>" }],
       { xaxis: { title: "" }, yaxis: { title: "P media (dBFS)", range: [piso, Math.max(...Pm) + 4] } });
-      info.innerHTML = Pref !== null ? "Etiquetas: atenuación respecto a LOS." : '<span class="suave">Mida "LOS" para ver la atenuación relativa.</span>';
+      info.innerHTML = Pref !== null ? "Etiquetas: cambio de potencia respecto a LOS (− = atenuación, + = la potencia subió)." : '<span class="suave">Mida "LOS" para ver la atenuación relativa.</span>';
     }
   }
 }
@@ -808,8 +810,54 @@ $("#d-tabla").addEventListener("click", async (ev) => {
       · ${f(m.frecuencia_hz / 1e6, 1)} MHz${m.nota ? ` · ${esc(m.nota)}` : ""}${m.simulado ? ' · <span class="chip sim">simulado</span>' : ""}`;
     kpisCaptura("dv-kpis", c.resumen); avisosLista("dv-avisos", c.avisos);
     graficasCaptura("dv", c, ["tramas", "canal", "pdp"]);
+    S.datoVisto = { c, nombre: b.dataset.ver };
+    $("#dv-iq").disabled = !c.iq;
   } catch (err) { $("#dv-meta").textContent = err.message; }
 });
+
+
+// ------------------------------------------------------------------ SEÑAL I/Q (sólo gráficas de lo ya capturado)
+function pintarSenal() {
+  const fuente = S.senalFuente;                       // captura guardada abierta desde Datos (o la última)
+  const c = fuente ? fuente.c : S.ultima;
+  $("#sq-acciones").innerHTML = fuente ? '<button class="b chico" id="sq-volver">↩ Volver a la última captura</button>' : "";
+  const v = c && c.iq;
+  if (!v) {
+    $("#sq-fuente").textContent = "";
+    ["sq-tiempo", "sq-nube", "sq-sub"].forEach((i) => vacio(i, c ? "Sin tramas válidas en esta captura" : "Inicie el monitor o mida un punto"));
+    return;
+  }
+  const t = v.trama;
+  $("#sq-fuente").textContent = fuente ? `captura guardada · ${fuente.nombre}`
+    : `${c.hora} · ${c.contexto.tipo === "monitor" ? `monitor #${c.contexto.n}` : `${c.contexto.punto} · captura ${c.contexto.captura}/${c.contexto.de}`}`;
+  $("#sq-info").innerHTML = `Trama <b>${t.numero}</b> de ${t.de} válidas (la de mejor SNR: <b>${f(t.snr_db, 1)} dB</b>), a los ${f(t.t_ms, 2)} ms de la captura.`;
+  $("#sq-nsub").textContent = v.sub.n;
+  const A = css("--acento"), Q = css("--aviso"), suave = css("--suave"), O = css("--ok");
+  // 1) I(t) y Q(t)
+  const x = v.tiempo.i.map((_, k) => v.tiempo.t0_us + k * v.tiempo.dt_us);
+  const fin = t.largo_us, lineas = [];
+  for (let r = 1; r < t.rep; r++) lineas.push({ type: "line", x0: r * t.n_us, x1: r * t.n_us, yref: "paper", y0: 0, y1: 1, line: { color: suave, width: 1, dash: "dot" } });
+  plot("sq-tiempo", [
+    { x, y: v.tiempo.i, type: "scattergl", mode: "lines", name: "I (en fase)", line: { color: A, width: 1 } },
+    { x, y: v.tiempo.q, type: "scattergl", mode: "lines", name: "Q (cuadratura)", line: { color: Q, width: 1 } }],
+    { showlegend: true, legend: { orientation: "h", y: 1.12 }, xaxis: { title: "tiempo desde el inicio de la trama (µs)" }, yaxis: { title: "amplitud (escala del ADC)" },
+      shapes: [{ type: "rect", x0: 0, x1: fin, yref: "paper", y0: 0, y1: 1, fillcolor: A, opacity: 0.07, line: { width: 0 } }, ...lineas] });
+  // 2) nube I vs Q
+  const m = Math.max(...v.nube.tr_i.map(Math.abs), ...v.nube.tr_q.map(Math.abs), 1e-6) * 1.15;
+  plot("sq-nube", [
+    { x: v.nube.si_i, y: v.nube.si_q, mode: "markers", name: "silencio (ruido)", marker: { color: suave, size: 3, opacity: 0.6 } },
+    { x: v.nube.tr_i, y: v.nube.tr_q, mode: "markers", name: "trama", marker: { color: A, size: 3, opacity: 0.55 } }],
+    { showlegend: true, legend: { orientation: "h", y: 1.1 }, xaxis: { title: "I", range: [-m, m], zeroline: true },
+      yaxis: { title: "Q", range: [-m, m], scaleanchor: "x", zeroline: true } });
+  // 3) por subportadora: anillo de Y(k) sobre la referencia X(k)
+  plot("sq-sub", [
+    { x: v.sub.x_re, y: v.sub.x_im, mode: "markers", name: "transmitido X(k)", marker: { color: suave, size: 8, symbol: "circle-open" } },
+    { x: v.sub.y_re, y: v.sub.y_im, mode: "markers", name: "recibido Y(k)", marker: { color: O, size: 5 } }],
+    { showlegend: true, legend: { orientation: "h", y: 1.1 }, xaxis: { title: "parte real", range: [-1.6, 1.6], zeroline: true },
+      yaxis: { title: "parte imaginaria", range: [-1.6, 1.6], scaleanchor: "x", zeroline: true } });
+}
+$("#sq-acciones").addEventListener("click", (ev) => { if (ev.target.id === "sq-volver") { S.senalFuente = null; pintarSenal(); } });
+$("#dv-iq").onclick = () => { if (S.datoVisto) { S.senalFuente = S.datoVisto; irA("senal"); } };
 
 // ------------------------------------------------------------------ REPORTE
 function pintarReporte(e) {

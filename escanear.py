@@ -31,7 +31,7 @@ def main():
         print(f"  {f0/1e6:7.1f}-{f1/1e6:7.1f} MHz  +{pk:5.1f} dB {'#' * int(max(0, min(pk, 40)) // 2)}")
 
     fc_opt, p99 = espectro.ventana_mas_limpia(F, P, bw)
-    print(f"\nVentana más limpia de {bw/1e6:.0f} MHz: centro {fc_opt/1e6:.1f} MHz "
+    print(f"\nVentana más limpia de {bw/1e6:.0f} MHz dentro de la banda ISM: centro {fc_opt/1e6:.1f} MHz "
           f"(pico p99 +{p99 - piso:.1f} dB). Config actual: {cfg['frecuencia_hz']/1e6:.1f} MHz")
 
 

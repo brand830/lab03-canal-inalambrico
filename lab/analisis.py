@@ -90,7 +90,13 @@ def analizar_senal(grupos, sen, cfg):
     todas = [c for cs in grupos.values() for c in cs]
     if not todas:
         return None
-    demo = (grupos.get("prueba") or grupos.get("distancia") or todas)[-1]
+    # captura de ejemplo: la última CON tramas válidas (las vacías o sin señal, p. ej. si el USRP dejó de
+    # entregar muestras, se ignoran aquí sin borrarlas)
+    cand = (_validas(grupos.get("prueba", [])) or _validas(grupos.get("distancia", [])) or _validas(todas)
+            or [c for c in todas if c["res"]["n_muestras"] >= sen.largo_periodo + sen.largo_preambulo])
+    if not cand:
+        return None
+    demo = cand[-1]
     iq, meta = cargar_captura(demo["ruta"])
     res = procesar_captura(iq, sen, cfg, devolver_metrica=True)
 
